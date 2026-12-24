@@ -1,7 +1,6 @@
 import { isSuper } from "@/lib/access";
 import { clientIp, fail, json, readJson } from "@/lib/http";
 import { otpMode, sendOtp } from "@/lib/otp";
-import { msg91Widget } from "@/lib/msg91";
 import { allow } from "@/lib/rateLimit";
 import { cleanMobile } from "@/lib/validate";
 
@@ -19,6 +18,5 @@ export async function POST(req: Request) {
   if (body.admin === true && !isSuper(mobile)) return fail("NOT_ADMIN", 403);
   const r = await sendOtp(mobile);
   if (r !== "sent") return fail(r, r === "NOT_CONFIGURED" ? 503 : 502);
-  const widget = otpMode() === "msg91" ? msg91Widget() : null;
-  return json({ ok: true, testMode: otpMode() === "fixed", widget });
+  return json({ ok: true, testMode: otpMode() === "fixed" });
 }

@@ -1,20 +1,17 @@
 import { hashToken } from "./hash.ts";
 import { deleteOtp, dbEnabled, getOtp, putOtp, bumpOtp } from "./db.ts";
 import { sendSms } from "./sms.ts";
-import { msg91Widget, verifyAccessToken } from "./msg91.ts";
 
 // OTP_MODE=fixed : everyone gets the same code (FIXED_OTP, default 123456). FOR TESTING ONLY.
 // OTP_MODE=sms   : a random 6-digit code is sent through lib/sms.ts and checked here.
-// OTP_MODE=msg91 : the MSG91 widget sends the code and checks it, see lib/msg91.ts.
 // If OTP_MODE is not set, fixed mode works only outside production, so a live site can never
 // start with a known code by accident.
 
-export type OtpMode = "fixed" | "sms" | "msg91";
+export type OtpMode = "fixed" | "sms";
 
 export function otpMode(): OtpMode | null {
   const m = process.env.OTP_MODE;
   if (m === "sms") return "sms";
-  if (m === "msg91") return "msg91";
   if (m === "fixed") return "fixed";
   return process.env.NODE_ENV === "production" ? null : "fixed";
 }
@@ -39,8 +36,6 @@ export async function sendOtp(mobile: string): Promise<"sent" | "NOT_CONFIGURED"
   const mode = otpMode();
   if (!mode) return "NOT_CONFIGURED";
   if (mode === "fixed") return "sent";
-  // The browser widget does the sending.
-  if (mode === "msg91") return msg91Widget() ? "sent" : "NOT_CONFIGURED";
   if (!dbEnabled()) return "NOT_CONFIGURED";
   const code = randomCode();
   await putOtp(mobile, await hashCode(mobile, code), new Date(Date.now() + TTL_MS).toISOString());
@@ -61,8 +56,6 @@ export async function sendOtp(mobile: string): Promise<"sent" | "NOT_CONFIGURED"
 
 export async function verifyOtp(mobile: string, code: string): Promise<boolean> {
   const mode = otpMode();
-  // In msg91 mode `code` is the widget's access token.
-  if (mode === "msg91") return verifyAccessToken(mobile, code);
   if (!mode || !/^\d{6}$/.test(code)) return false;
   if (mode === "fixed") return code === fixedCode();
   const row = await getOtp(mobile);

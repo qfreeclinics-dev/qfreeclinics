@@ -13,15 +13,6 @@ test("sends the app's own code to Fast2SMS and fails loudly", async (t) => {
   assert.equal(url, "https://www.fast2sms.com/dev/bulkV2?authorization=test-key&route=otp&variables_values=042917&flash=0&numbers=9000000011");
   assert.equal(init.method, undefined);
 
-  process.env.SMS_SENDER_ID = "QFREEC";
-  process.env.SMS_TEMPLATE_OTP = "111111";
-  await sendSms(job);
-  const dlt = new URL(String(f.mock.calls[1].arguments[0])).searchParams;
-  assert.equal(dlt.get("route"), "dlt");
-  assert.equal(dlt.get("sender_id"), "QFREEC");
-  assert.equal(dlt.get("message"), "111111");
-  assert.equal(dlt.get("variables_values"), "042917");
-
   f.mock.mockImplementation(reply(400, { return: false, message: "Invalid Authentication" }));
   await assert.rejects(sendSms(job), /Invalid Authentication/);
   f.mock.mockImplementation(reply(200, { return: false }));

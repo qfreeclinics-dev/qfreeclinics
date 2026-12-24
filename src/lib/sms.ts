@@ -3,9 +3,6 @@
 // Login OTP: Fast2SMS default OTP route (/dev/bulkV2, route=otp). No template of our own is needed;
 // the patient receives Fast2SMS's wording, "Your OTP: 123456".
 //   SMS_API_KEY = the Fast2SMS API key
-// With your own DLT template, set both of these too and the DLT route (route=dlt) is used instead:
-//   SMS_SENDER_ID    = DLT approved sender id (3 to 6 letters)
-//   SMS_TEMPLATE_OTP = the Message ID from Fast2SMS DLT Manager; the template has one {#var#}, the code
 // The app makes and checks the code itself (lib/otp.ts).
 //
 // Alerts (booked, near, called, ...) are NOT connected yet: they need DLT templates and Fast2SMS's DLT SMS route.
@@ -33,10 +30,7 @@ export async function sendSms(job: SmsJob): Promise<void> {
   if (!key) throw new Error("SMS_NOT_CONFIGURED: set SMS_API_KEY");
 
   // Never log this URL: it carries the API key.
-  const sender = process.env.SMS_SENDER_ID;
-  const messageId = process.env.SMS_TEMPLATE_OTP;
-  const route: Record<string, string> = sender && messageId ? { route: "dlt", sender_id: sender, message: messageId } : { route: "otp" };
-  const query = new URLSearchParams({ authorization: key, ...route, variables_values: job.vars.code, flash: "0", numbers: job.mobile });
+  const query = new URLSearchParams({ authorization: key, route: "otp", variables_values: job.vars.code, flash: "0", numbers: job.mobile });
   const res = await fetch(`https://www.fast2sms.com/dev/bulkV2?${query}`, {
     signal: AbortSignal.timeout(10000),
   });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isSuper, onlyDeletedClinics } from "@/lib/access";
 import { dbEnabled, upsertUser } from "@/lib/db";
 import { clientIp, fail, readJson } from "@/lib/http";
-import { otpMode, verifyOtp } from "@/lib/otp";
+import { verifyOtp } from "@/lib/otp";
 import { allow } from "@/lib/rateLimit";
 import { SESSION_COOKIE, SESSION_DAYS, cookieOptions, createSession } from "@/lib/session";
 import { cleanMobile } from "@/lib/validate";
@@ -11,8 +11,7 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   if (!body) return fail("INVALID_JSON", 400);
   const mobile = cleanMobile(body.mobile);
-  const given = otpMode() === "msg91" ? body.accessToken : body.code;
-  const code = typeof given === "string" ? given : "";
+  const code = typeof body.code === "string" ? body.code : "";
   if (!mobile) return fail("INVALID_MOBILE", 400);
   const ip = clientIp(req);
   if (!allow("otp-v:" + mobile, 10, 600_000) || !allow("otp-v-ip:" + ip, 30, 600_000)) return fail("RATE_LIMITED", 429);
