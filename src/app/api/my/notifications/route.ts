@@ -1,0 +1,20 @@
+import { dbEnabled, markNotificationsRead, notificationsOf } from "@/lib/db";
+import { fail, json } from "@/lib/http";
+import { getSession } from "@/lib/session";
+
+export async function GET(req: Request) {
+  const s = await getSession(req);
+  if (!s) return fail("LOGIN_REQUIRED", 401);
+  if (!dbEnabled()) return fail("NO_DB", 503);
+  const list = await notificationsOf(s.mobile);
+  return json({ unread: list.filter((n) => !n.read_at).length, notifications: list });
+}
+
+/** Marks everything as read. */
+export async function POST(req: Request) {
+  const s = await getSession(req);
+  if (!s) return fail("LOGIN_REQUIRED", 401);
+  if (!dbEnabled()) return fail("NO_DB", 503);
+  await markNotificationsRead(s.mobile);
+  return json({ ok: true });
+}
