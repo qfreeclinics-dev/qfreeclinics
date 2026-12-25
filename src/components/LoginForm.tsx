@@ -6,6 +6,7 @@ import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Page } from "./ui";
 import LoginBox from "./LoginBox";
+import { homeClinic } from "./home";
 
 interface Me {
   isSuper?: boolean;
@@ -33,7 +34,7 @@ export default function LoginForm() {
     <Page title={t(admin ? "adminLogin" : "login")} back="/">
       <BrandLogo />
       <Card>
-        <LoginBox onDone={done} admin={admin} />
+        <LoginBox onDone={done} admin={admin} clinic={admin ? null : homeClinic()} />
       </Card>
     </Page>
   );

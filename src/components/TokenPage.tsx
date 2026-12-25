@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { duration } from "@/lib/duration";
@@ -11,14 +11,6 @@ import PoweredBy from "./PoweredBy";
 import PushPrompt from "./PushPrompt";
 import { levelFor } from "@/lib/queue";
 import type { TokenView } from "@/lib/types";
-
-const buzz = (pattern: number[]) => {
-  try {
-    navigator.vibrate?.(pattern); // not available on iPhone Safari
-  } catch {
-    /* not supported */
-  }
-};
 
 export default function TokenPage({ code }: { code: string }) {
   const { t } = useApp();
@@ -31,50 +23,18 @@ export default function TokenPage({ code }: { code: string }) {
   const [later, setLater] = useState(1);
   const [busy, setBusy] = useState(false);
   const [near, setNear] = useState<string | null>(null);
-  const lastLevel = useRef<number | null>(null);
-  const buzzed = useRef(false);
-  const brkSeen = useRef<string | null>(null); // the break we already told the patient about (null before the first load)
-
   const status = data?.status;
   const ahead = data && data.status === "waiting" && data.isToday ? data.ahead : null;
 
-  // The phone vibrates (and a banner shows) when 5, 3 and 1 patients are ahead and when it is the patient's turn.
-  // This works while the page is open, for guests and logged-in patients alike. Background alerts need a login (push).
+  // A banner shows when 5, 3 and 1 patients are ahead and when it is the patient's turn.
   useEffect(() => {
-    if (status === "serving") {
-      setNear(t("vibeNow"));
-      if (!buzzed.current) {
-        buzzed.current = true;
-        buzz([300, 150, 300, 150, 600]);
-      }
-      return;
-    }
-    const lv = levelFor(ahead);
-    if (lv === null) {
-      lastLevel.current = null; // moved back behind the 5th place: alert again when we come forward
-      setNear(null);
-      return;
-    }
-    const prev = lastLevel.current;
-    lastLevel.current = lv;
-    setNear(lv === 1 ? t("vibeNext") : t("vibeNear", { n: ahead ?? lv }));
-    if (prev === null || lv < prev) buzz(lv === 1 ? [400, 150, 400, 150, 400] : [250, 120, 250]);
+    if (status === "serving") return setNear(t("vibeNow"));
+    if (levelFor(ahead) === null) return setNear(null);
+    setNear(ahead !== null && ahead <= 1 ? t("vibeNext") : t("vibeNear", { n: ahead ?? 0 }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, ahead]);
 
-  // The doctor's short break: the banner shows while it lasts. If this patient is among the next 3, the phone vibrates when it
-  // starts, changes or ends (guests too, while the page is open). The first load only remembers the state, it does not buzz.
-  const brk = data?.shortBreak ?? null;
-  const brkKey = brk ? `${brk.from}-${brk.until}` : "";
-  const loaded = data !== null;
-  useEffect(() => {
-    if (!data) return;
-    const prev = brkSeen.current;
-    brkSeen.current = brkKey;
-    if (prev === null || prev === brkKey) return;
-    if (data.status === "waiting" && data.isToday && data.ahead !== null && data.ahead <= 2) buzz(brkKey ? [500, 200, 500] : [200, 100, 200]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brkKey, loaded]);
+  const brk = data?.shortBreak ?? null; // the doctor's short break: a banner shows while it lasts
 
   useEffect(() => {
     if (data) setLater((n) => Math.min(Math.max(1, n), Math.max(1, data.behind)));
@@ -97,7 +57,6 @@ export default function TokenPage({ code }: { code: string }) {
     const r = await api<{ ahead: number | null }>(`/api/public/token/${code}/postpone`, "POST", { skip: later });
     setBusy(false);
     if (r.ok) {
-      lastLevel.current = null;
       setOkMsg(t("laterDone", { n: r.data.ahead ?? "–" }));
     } else setMsg(err(r.error));
     reload();
@@ -147,10 +106,6 @@ export default function TokenPage({ code }: { code: string }) {
         <Msg text={okMsg} ok />
       </Card>
 
-      {s === "waiting" && data.isToday && typeof navigator.vibrate === "function" && (
-        // browsers let a page vibrate only after it has been tapped once, so this is both the switch-on and the test
-        <button type="button" className="btn full ghost" onClick={() => buzz([300, 150, 300])}>{t("vibeTest")}</button>
-      )}
       {live && data.guest && (
         <Card tone="info">
           <p><b>{t("waKeepTitle")}</b></p>

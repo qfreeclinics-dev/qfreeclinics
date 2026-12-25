@@ -1,0 +1,41 @@
+﻿id,clinic_name,owner_mobile,max_doctors,max_nurses,address,district,state,pincode,phone,timings,specialities
+C01,Sri Demo Clinic,9000000001,3,3,"12, Sample Street",Madurai,Tamil Nadu,625001,9000000001,"9 AM - 1 PM, 5 PM - 9 PM","General, Child care, Skin"
+C02,Green Test Hospital,9000000002,2,2,"15, Sample Street",Salem,Tamil Nadu,636001,9000000002,10 AM - 2 PM,"General, Ortho"
+C03,Demo River Child Care Centre,9000001003,5,5,"18, Sample Street",Coimbatore,Tamil Nadu,641001,9000001003,24 hours,"General, Diabetes"
+C04,Trial Hill Dental Care,9000001004,5,5,"21, Sample Street",Tiruchirappalli,Tamil Nadu,620001,9000001004,Mon-Sat 6 PM - 9 PM,Dental
+C05,Mock Garden Eye Clinic,9000001005,5,5,"24, Sample Street",Tirunelveli,Tamil Nadu,627001,9000001005,8.30 AM - 12.30 PM,Eye
+C06,Sample Pearl Skin & Hair Clinic,9000001006,5,5,"27, Sample Street",Erode,Tamil Nadu,638001,9000001006,"9 AM - 1 PM, 5 PM - 9 PM","ENT, General"
+C07,Test Coral Ortho Centre,9000001007,5,5,"30, Sample Street",Vellore,Tamil Nadu,632001,9000001007,10 AM - 2 PM,"Gynaecology, General"
+C08,Demo Cedar Multi Speciality Clinic,9000001008,5,5,"33, Sample Street",Thanjavur,Tamil Nadu,613001,9000001008,24 hours,Cardiology
+C09,Trial Lotus Health Care,9000001009,5,5,"36, Sample Street",Dindigul,Tamil Nadu,624001,9000001009,Mon-Sat 6 PM - 9 PM,Physiotherapy
+C10,Mock Sunrise Diabetes Centre,9000001010,5,5,"39, Sample Street",Thoothukudi,Tamil Nadu,628001,9000001010,8.30 AM - 12.30 PM,General
+C11,Sample River Clinic,9000001011,3,5,"42, Sample Street",Kanniyakumari,Tamil Nadu,629001,9000001011,"9 AM - 1 PM, 5 PM - 9 PM","General, Child care, Skin"
+C12,Test Hill Hospital,9000001012,2,2,"45, Sample Street",Cuddalore,Tamil Nadu,607001,9000001012,10 AM - 2 PM,"General, Ortho"
+C13,Demo Garden Child Care Centre,9000001013,5,3,"48, Sample Street",Karur,Tamil Nadu,639001,9000001013,24 hours,"General, Diabetes"
+C14,Trial Pearl Dental Care,9000001014,2,5,"51, Sample Street",Namakkal,Tamil Nadu,637001,9000001014,Mon-Sat 6 PM - 9 PM,Dental
+C15,Mock Coral Eye Clinic,9000001015,2,2,"54, Sample Street",Virudhunagar,Tamil Nadu,626001,9000001015,8.30 AM - 12.30 PM,Eye
+C16,Sample Cedar Skin & Hair Clinic,9000001016,5,5,"57, Sample Street",Sivaganga,Tamil Nadu,630561,9000001016,"9 AM - 1 PM, 5 PM - 9 PM","ENT, General"
+C17,Test Lotus Ortho Centre,9000001017,5,2,"60, Sample Street",Theni,Tamil Nadu,625531,9000001017,10 AM - 2 PM,"Gynaecology, General"
+C18,Demo Sunrise Multi Speciality Clinic,9000001018,5,5,"63, Sample Street",Kanchipuram,Tamil Nadu,631501,9000001018,24 hours,Cardiology
+C19,Trial River Health Care,9000001019,3,2,"66, Sample Street",Nagapattinam,Tamil Nadu,611001,9000001019,Mon-Sat 6 PM - 9 PM,Physiotherapy
+C20,Mock Hill Diabetes Centre,9000001020,2,2,"69, Sample Street",Krishnagiri,Tamil Nadu,635001,9000001020,8.30 AM - 12.30 PM,General
+C21,Sample Garden Clinic,9000001021,5,2,"72, Sample Street",Madurai,Tamil Nadu,625001,9000001021,"9 AM - 1 PM, 5 PM - 9 PM","General, Child care, Skin"
+C22,Test Pearl Hospital,9000001022,3,3,"75, Sample Street",Salem,Tamil Nadu,636001,9000001022,10 AM - 2 PM,"General, Ortho"
+C23,Demo Coral Child Care Centre,9000001023,2,5,"78, Sample Street",Coimbatore,Tamil Nadu,641001,9000001023,24 hours,"General, Diabetes"
+C24,Trial Cedar Dental Care,9000001024,2,5,"81, Sample Street",Tiruchirappalli,Tamil Nadu,620001,9000001024,Mon-Sat 6 PM - 9 PM,Dental
+C25,Mock Lotus Eye Clinic,9000001025,3,5,"84, Sample Street",Tirunelveli,Tamil Nadu,627001,9000001025,8.30 AM - 12.30 PM,Eye
+C26,Sample Sunrise Skin & Hair Clinic,9000001026,5,2,"87, Sample Street",Erode,Tamil Nadu,638001,9000001026,"9 AM - 1 PM, 5 PM - 9 PM","ENT, General"
+C27,Test River Ortho Centre,9000001027,2,5,"90, Sample Street",Vellore,Tamil Nadu,632001,9000001027,10 AM - 2 PM,"Gynaecology, General"
+C28,Demo Hill Multi Speciality Clinic,9000001028,5,5,"93, Sample Street",Thanjavur,Tamil Nadu,613001,9000001028,24 hours,Cardiology
+C29,Trial Garden Health Care,9000001029,2,3,"96, Sample Street",Dindigul,Tamil Nadu,624001,9000001029,Mon-Sat 6 PM - 9 PM,Physiotherapy
+C30,Mock Pearl Diabetes Centre,9000001030,2,5,"99, Sample Street",Thoothukudi,Tamil Nadu,628001,9000001030,8.30 AM - 12.30 PM,General
+C31,Sample Coral Clinic,9000001031,5,2,"102, Sample Street",Kanniyakumari,Tamil Nadu,629001,9000001031,"9 AM - 1 PM, 5 PM - 9 PM","General, Child care, Skin"
+C32,Test Cedar Hospital,9000001032,5,2,"105, Sample Street",Cuddalore,Tamil Nadu,607001,9000001032,10 AM - 2 PM,"General, Ortho"
+C33,Demo Lotus Child Care Centre,9000001033,5,2,"108, Sample Street",Karur,Tamil Nadu,639001,9000001033,24 hours,"General, Diabetes"
+C34,Trial Sunrise Dental Care,9000001034,3,5,"111, Sample Street",Namakkal,Tamil Nadu,637001,9000001034,Mon-Sat 6 PM - 9 PM,Dental
+C35,Mock River Eye Clinic,9000001035,5,3,"114, Sample Street",Virudhunagar,Tamil Nadu,626001,9000001035,8.30 AM - 12.30 PM,Eye
+C36,Sample Hill Skin & Hair Clinic,9000001036,3,3,"117, Sample Street",Sivaganga,Tamil Nadu,630561,9000001036,"9 AM - 1 PM, 5 PM - 9 PM","ENT, General"
+C37,Test Garden Ortho Centre,9000001037,5,3,"120, Sample Street",Theni,Tamil Nadu,625531,9000001037,10 AM - 2 PM,"Gynaecology, General"
+C38,Demo Pearl Multi Speciality Clinic,9000001038,3,3,"123, Sample Street",Kanchipuram,Tamil Nadu,631501,9000001038,24 hours,Cardiology
+C39,Trial Coral Health Care,9000001039,2,2,"126, Sample Street",Nagapattinam,Tamil Nadu,611001,9000001039,Mon-Sat 6 PM - 9 PM,Physiotherapy
+C40,Mock Cedar Diabetes Centre,9000001040,5,2,"129, Sample Street",Krishnagiri,Tamil Nadu,635001,9000001040,8.30 AM - 12.30 PM,General

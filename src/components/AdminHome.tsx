@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, MoreButton, Page, useErr, Skeleton } from "./ui";
+import { ADMIN_LOGIN } from "./home";
 import DemoRequests from "./DemoRequests";
 import RefreshSettings from "./RefreshSettings";
 import type { ClinicState, Summary } from "@/lib/plan";
@@ -58,7 +59,7 @@ export default function AdminHome() {
 
   async function logout() {
     await api("/api/auth/logout", "POST");
-    router.replace("/");
+    router.replace(ADMIN_LOGIN);
   }
 
   // the first load shows a placeholder; later loads keep the old list on screen until the new one arrives

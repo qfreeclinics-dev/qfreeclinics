@@ -115,7 +115,7 @@ export default function Dashboard({ id }: { id: string }) {
   );
 
   return (
-    <Page title={c.name} tabs={id} back="/clinic" right={<LogoutButton />}>
+    <Page title={c.name} tabs={id} back="/clinic" right={<LogoutButton slug={c.slug} />}>
       {c.status === "pending" && <Card tone="warn"><p>{t("pendingBanner")}</p></Card>}
       {c.status === "suspended" && <Card tone="warn"><p>{t("suspendedBanner")}</p></Card>}
       {c.status === "active" && !data.accepting && d?.active !== false && <Card tone="warn"><p>{t("expiredBanner")}</p></Card>}
@@ -232,6 +232,7 @@ export default function Dashboard({ id }: { id: string }) {
       <div className="links">
         {d && <Link className="btn" href={`/clinic/${id}/schedule?doctor=${d.id}`}>{t("appointments")}</Link>}
         <Link className="btn ghost" href={`/clinic/${id}/qr`}>{t("qrPoster")}</Link>
+        {data.tvOn && <a className="btn ghost" href={`/display/${c.slug}`} target="_blank" rel="noreferrer">📺 {t("tvOpen")}</a>}
         {owner && <Link className="btn ghost" href={`/clinic/${id}/stats`}>{t("stats")}</Link>}
         <Link className="btn ghost" href={`/clinic/${id}/leave`}>🏖 {t("leaveTitle")}</Link>
         {data.role === "doctor" && d && <Link className="btn ghost" href={`/clinic/${id}/doctors/${d.id}`}>{t("myTimetable")}</Link>}

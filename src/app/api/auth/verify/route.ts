@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isSuper, onlyDeletedClinics } from "@/lib/access";
-import { dbEnabled, upsertUser } from "@/lib/db";
+import { dbEnabled, getClinicBySlug, upsertUser } from "@/lib/db";
 import { clientIp, fail, readJson } from "@/lib/http";
 import { verifyOtp } from "@/lib/otp";
 import { allow } from "@/lib/rateLimit";
@@ -22,8 +22,12 @@ export async function POST(req: Request) {
   // checked after the OTP, so nobody can use this to find out about another number
   if (dbEnabled() && (await onlyDeletedClinics(mobile))) return fail("CLINIC_DELETED", 403);
 
+  // Logged in from a clinic's page: this login is for that clinic only. The super admin is never limited.
+  const slug = typeof body.clinic === "string" ? body.clinic : "";
+  const clinicId = slug && dbEnabled() && !isSuper(mobile) ? ((await getClinicBySlug(slug))?.id ?? null) : null;
+
   const user = await upsertUser(mobile);
   const res = NextResponse.json({ ok: true, mobile, name: user?.name ?? null });
-  res.cookies.set(SESSION_COOKIE, await createSession(mobile, user?.name ?? null), cookieOptions(SESSION_DAYS * 86400));
+  res.cookies.set(SESSION_COOKIE, await createSession(mobile, user?.name ?? null, Date.now(), clinicId), cookieOptions(SESSION_DAYS * 86400));
   return res;
 }

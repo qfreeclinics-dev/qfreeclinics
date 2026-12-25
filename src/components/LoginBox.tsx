@@ -5,7 +5,7 @@ import { useApp } from "./AppProvider";
 import { Msg, useErr } from "./ui";
 
 /** Mobile + OTP form. Used on the login page and inside the clinic page. Calls onDone() after a successful login. */
-export default function LoginBox({ onDone, admin = false }: { onDone: () => void; admin?: boolean }) {
+export default function LoginBox({ onDone, admin = false, clinic }: { onDone: () => void; admin?: boolean; clinic?: string | null }) {
   const { t } = useApp();
   const err = useErr();
   const [step, setStep] = useState<"mobile" | "otp">("mobile");
@@ -28,7 +28,7 @@ export default function LoginBox({ onDone, admin = false }: { onDone: () => void
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const r = await api("/api/auth/verify", "POST", { mobile, code, admin });
+    const r = await api("/api/auth/verify", "POST", { mobile, code, admin, clinic });
     setBusy(false);
     if (r.ok) onDone();
     else setMsg(err(r.error));

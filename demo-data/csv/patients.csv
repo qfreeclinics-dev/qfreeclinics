@@ -1,0 +1,41 @@
+﻿id,patient_name,mobile,age,gender
+P01,Ravi,9000000031,82,Male
+P02,Lakshmi,9000000032,12,Female
+P03,Suresh,9000000033,60,Male
+P04,Anitha,9000000034,11,Female
+P05,Imran,9000000035,22,Male
+P06,Divya,9000000036,4,Female
+P07,Ganesh,9000000037,76,Male
+P08,Muthu,9000004008,84,Male
+P09,Selvaraj,9000004009,79,Male
+P10,Priyanka,9000004010,85,Female
+P11,A. Rajkumar,9000004011,20,Male
+P12,S. Meenakshi,9000004012,3,Female
+P13,John Peter,9000004013,84,Male
+P14,Ayesha,9000004014,68,Female
+P15,Karuppasamy,9000004015,56,Male
+P16,Baby Nila,9000004016,28,Female
+P17,Mr. Chinnasamy,9000004017,33,Male
+P18,Kasturi Bai,9000004018,38,Female
+P19,Arjun K,9000004019,76,Male
+P20,Sneha,9000004020,34,Female
+P21,Thamizharasi,9000004021,17,Female
+P22,Venkata Subramanian,9000004022,46,Male
+P23,Om,9000004023,85,Male
+P24,Christopher Jebaraj Samuel,9000004024,65,Male
+P25,R.K. Pandian,9000004025,69,Male
+P26,Zainab,9000004026,68,Female
+P27,Hari Prasad,9000004027,57,Male
+P28,Valliammal,9000004028,78,Female
+P29,Dinesh,9000004029,20,Male
+P30,Swathi,9000004030,19,Female
+P31,முருகன்,9000004031,80,Male
+P32,கவிதா,9000004032,72,Female
+P33,செல்வராணி,9000004033,42,Female
+P34,Nila M,9000004034,14,Female
+P35,Sakthivel,9000004035,32,Male
+P36,Rahul Sharma,9000004036,36,Male
+P37,Padma,9000004037,13,Female
+P38,Iyyappan,9000004038,72,Male
+P39,Jennifer,9000004039,9,Female
+P40,Ponnusamy,9000004040,42,Male

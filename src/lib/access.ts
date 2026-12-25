@@ -27,6 +27,8 @@ export async function clinicAccess(req: Request, idText: string, ownerOnly = fal
   if (!s) return { ok: false, res: fail("LOGIN_REQUIRED", 401) };
   const id = Number(idText);
   if (!Number.isInteger(id) || id <= 0) return { ok: false, res: fail("NOT_FOUND", 404) };
+  // a login made on one clinic's page does not open another clinic
+  if (s.clinicId && s.clinicId !== id && !isSuper(s.mobile)) return { ok: false, res: fail("NOT_FOUND", 404) };
   const clinic = await getClinic(id);
   if (!clinic) return { ok: false, res: fail("NOT_FOUND", 404) };
   let role: Role | null = isSuper(s.mobile) ? "super" : null;

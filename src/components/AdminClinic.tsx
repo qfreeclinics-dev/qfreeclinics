@@ -10,6 +10,7 @@ import { Card, Msg, Page, useErr, Skeleton } from "./ui";
 import { ownerWhatsApp } from "./ownerMessage";
 import { ask } from "./ask";
 import ContactFields from "./ContactFields";
+import TvSettings from "./TvSettings";
 import { STATES } from "@/lib/places";
 import type { ClinicRow } from "@/lib/types";
 import type { ClinicState } from "@/lib/plan";
@@ -102,6 +103,8 @@ export default function AdminClinic({ id }: { id: string }) {
           </Card>
 
           <BillingAdmin clinicId={c.id} today={today} />
+
+          <TvSettings clinicId={c.id} slug={c.slug} />
 
           <Card title={t("changeOwner")}>
             <p className="hint">{t("changeOwnerHint")}</p>

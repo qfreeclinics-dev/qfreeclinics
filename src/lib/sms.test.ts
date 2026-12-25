@@ -21,3 +21,16 @@ test("sends the app's own code to Fast2SMS and fails loudly", async (t) => {
   delete process.env.SMS_API_KEY;
   await assert.rejects(sendSms(job), /SMS_NOT_CONFIGURED/);
 });
+
+test("alerts go through the DLT route with the values in template order", async (t) => {
+  Object.assign(process.env, { SMS_API_KEY: "k", SMS_SENDER_ID: "QFREE", SMS_TEMPLATE_NEAR: "222" });
+  const f = t.mock.method(globalThis, "fetch", reply(200, { return: true }));
+  await sendSms({ mobile: "9000000011", kind: "near", text: "", vars: { clinic: "A|B", doctor: "Dr A", n: "4", ahead: "5", url: "https://x.in/t/abc" } });
+  const [url, init] = f.mock.calls[0].arguments as unknown as [string, RequestInit];
+  const q = new URL(url).searchParams;
+  assert.equal(q.get("route"), "dlt");
+  assert.equal(q.get("message"), "222");
+  assert.equal(q.get("variables_values"), "A B|4|Dr A|5|https://x.in/t/abc");
+  assert.deepEqual(init.headers, { authorization: "k" });
+  await assert.rejects(sendSms({ mobile: "9000000011", kind: "leave", text: "", vars: {} }), /SMS_NOT_CONFIGURED/);
+});

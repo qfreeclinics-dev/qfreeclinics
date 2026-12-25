@@ -6,6 +6,8 @@ import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
 import InstallApp from "./InstallApp";
+import LoginBox from "./LoginBox";
+import PushPrompt from "./PushPrompt";
 import ClinicSkeleton from "./ClinicSkeleton";
 import PoweredBy from "./PoweredBy";
 import { rememberClinic } from "./home";
@@ -52,10 +54,10 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadMe = useCallback(async () => {
-    const r = await api<Me>("/api/me");
+    const r = await api<Me>(`/api/me?clinic=${slug}`);
     setMe(r.data);
     if (r.data.name) setName((n) => n || (r.data.name as string));
-  }, []);
+  }, [slug]);
   useEffect(() => { void loadMe(); }, [loadMe]);
   useEffect(() => rememberClinic(slug), [slug]);
   // the installed app opens here: staff of this clinic go on to their own screen
@@ -90,15 +92,24 @@ export default function PatientClinic({ slug }: { slug: string }) {
     if (did) document.getElementById("times")?.scrollIntoView({ behavior: "smooth" });
   }, [did, data !== null]);
 
+  // after a time is tapped, take the patient to the name and mobile boxes (the form appears on the next frame)
+  function toForm() {
+    requestAnimationFrame(() => {
+      const form = document.getElementById("confirm");
+      if (!form) return;
+      form.scrollIntoView({ behavior: "smooth" });
+      Array.from(form.querySelectorAll<HTMLInputElement>("input:not([type=checkbox])")).find((i) => !i.value)?.focus({ preventScroll: true });
+    });
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const loggedInNow = Boolean(me?.mobile);
     const r = await api<{ code?: string; number?: number }>(
-      loggedInNow ? "/api/book" : "/api/public/book",
+      loggedIn ? "/api/book" : "/api/public/book",
       "POST",
-      loggedInNow ? { doctorId: did, slotAt: at, name, consent } : { doctorId: did, slotAt: at, name, mobile, consent },
+      loggedIn ? { doctorId: did, slotAt: at, name, consent } : { doctorId: did, slotAt: at, name, mobile, consent },
     );
     if (r.ok && r.data.code) {
       try {
@@ -111,6 +122,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
     }
     setBusy(false);
     setMsg(err(r.error));
+    if (r.error === "LOGIN_REQUIRED") void loadMe(); // the login ran out: show the login boxes again
     void loadSlots();
   }
 
@@ -141,18 +153,17 @@ export default function PatientClinic({ slug }: { slug: string }) {
         {data.logoVersion > 0 ? <img className="cp-logo" src={`/api/public/clinic/${slug}/logo?v=${data.logoVersion}`} alt="" /> : <div className="cp-logo">🏥</div>}
         <h2>{data.name}</h2>
         {place && <p>📍 {place}</p>}
+        {(data.specialities?.length ?? 0) > 0 && (
+          <div className="cp-specs" role="list" aria-label={t("specialitiesTitle")}>
+            {data.specialities!.map((s) => <span role="listitem" key={s}>{s}</span>)}
+          </div>
+        )}
         {data.hours && <p className="cp-chip">🕒 {data.hours}</p>}
         <div className="cp-actions">
           <button className="btn big" onClick={() => document.getElementById("doctors")?.scrollIntoView({ behavior: "smooth" })}>{t("cp_book")}</button>
           {!loggedIn && <Link className="btn cp-login" href={`/c/${slug}/login`}>{t("login")}</Link>}
         </div>
       </div>
-
-      {(data.specialities?.length ?? 0) > 0 && (
-        <Card title={t("specialitiesTitle")}>
-          <div className="meta">{data.specialities!.map((s) => <span key={s}>{s}</span>)}</div>
-        </Card>
-      )}
 
       {phones.length > 0 && (
         <div className="phones">{phones.map((n) => <a key={n} href={`tel:${n}`}><span aria-hidden="true">📞</span>{n.replace(/^([6-9]\d{4})(\d{5})$/, "$1 $2")}</a>)}</div>
@@ -230,7 +241,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
             ))}
           </div>
           {queue && (
-            <button type="button" className="cp-next" aria-pressed={!at} onClick={() => setAt(null)}>
+            <button type="button" className="cp-next" aria-pressed={!at} onClick={() => { setAt(null); toForm(); }}>
               <b>{t("cp_joinNext")}</b>
               <span>{t("cp_joinInfo", { time: nextAt, n: queue.ahead })}</span>
               {late && <span>{t("cp_joinLate", { time: late })}</span>}
@@ -248,7 +259,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
           ) : (
             <div className="slots">
               {slots.slots.map((s) => (
-                <button key={s.at} className="sl" aria-pressed={at === s.at} disabled={!s.free} onClick={() => setAt(s.at)}>{s.time}</button>
+                <button key={s.at} className="sl" aria-pressed={at === s.at} disabled={!s.free} onClick={() => { setAt(s.at); toForm(); }}>{s.time}</button>
               ))}
             </div>
           )}
@@ -256,24 +267,38 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </div>
       )}
 
-      {doc && (at || queue) && (
-        <form onSubmit={submit}>
-          <Card title={t("confirmBooking")}>
-            <p><b>{doc.name}</b> · {dayLabel(day)} · {at ? at.slice(11, 16) : t("cp_nextAbout", { time: nextAt })}</p>
-            <label>{t("patientName")}<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} autoComplete="name" required /></label>
-            <p className="hint">{t("familyHint")}</p>
-            {!loggedIn && (
-              <label>{t("yourMobile")}<input value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} inputMode="numeric" autoComplete="tel" maxLength={14} required /></label>
-            )}
-            {!loggedIn && data.patientLogin && <p className="hint">{t("guestBadge")}: {t("guestHint")}</p>}
-            <label className="check">
-              <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>{t("consent")} <Link href="/privacy">{t("privacy")}</Link></span>
-            </label>
-            <Msg text={msg} />
-            <button className="btn full big" disabled={busy}>{t("getToken")}</button>
-          </Card>
-        </form>
+      {doc && (at || queue) && me && (
+        <div id="confirm" className="cp-anchor">
+          {!loggedIn && data.patientLogin ? (
+            // booking needs a login; the picked doctor and time stay while the patient logs in right here
+            <Card title={t("loginToBook")}>
+              <p><b>{doc.name}</b> · {dayLabel(day)} · {at ? at.slice(11, 16) : t("cp_nextAbout", { time: nextAt })}</p>
+              <p className="hint">{t("loginToBookHint")}</p>
+              <LoginBox onDone={() => void loadMe()} clinic={slug} />
+            </Card>
+          ) : (
+            <>
+              {loggedIn && <PushPrompt />}
+              <form onSubmit={submit}>
+                <Card title={t("confirmBooking")}>
+                  <p><b>{doc.name}</b> · {dayLabel(day)} · {at ? at.slice(11, 16) : t("cp_nextAbout", { time: nextAt })}</p>
+                  <label>{t("patientName")}<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} autoComplete="name" required /></label>
+                  <p className="hint">{t("familyHint")}</p>
+                  {!loggedIn && (
+                    <label>{t("yourMobile")}<input value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} inputMode="numeric" autoComplete="tel" maxLength={14} required /></label>
+                  )}
+                  {!loggedIn && <p className="hint">{t("guestBadge")}: {t("guestHint")}</p>}
+                  <label className="check">
+                    <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                    <span>{t("consent")} <Link href="/privacy">{t("privacy")}</Link></span>
+                  </label>
+                  <Msg text={msg} />
+                  <button className="btn full big" disabled={busy}>{t("getToken")}</button>
+                </Card>
+              </form>
+            </>
+          )}
+        </div>
       )}
       {!at && !queue && <Msg text={msg} />}
       <p className="foot"><Link href="/privacy">{t("privacy")}</Link></p>

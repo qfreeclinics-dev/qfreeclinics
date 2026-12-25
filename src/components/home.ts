@@ -19,11 +19,17 @@ export function homeClinic(): string | null {
   }
 }
 
-/** Logs out and says where to go next: the person's clinic page, or the front page. */
-export async function logoutHome(): Promise<string> {
+export const ADMIN_LOGIN = "/login?next=/admin";
+
+/**
+ * Logs out and says where to go next. From a clinic's screen: that clinic's page before login.
+ * Otherwise the super admin goes to the admin login, and others to their own clinic page or the front page.
+ */
+export async function logoutHome(clinicSlug?: string): Promise<string> {
   const me = await api<{ isSuper?: boolean; clinics?: { slug: string }[] }>("/api/me");
   await api("/api/auth/logout", "POST");
-  if (me.data.isSuper) return "/";
+  if (clinicSlug) return `/c/${clinicSlug}`;
+  if (me.data.isSuper) return ADMIN_LOGIN;
   const saved = homeClinic();
   const slug = me.data.clinics?.find((c) => c.slug === saved)?.slug ?? me.data.clinics?.[0]?.slug ?? saved;
   return slug ? `/c/${slug}` : "/";

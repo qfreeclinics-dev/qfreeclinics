@@ -1,0 +1,41 @@
+﻿id,clinic_id,doctor_name,speciality,qualification,experience_years,fee_rs,minutes_per_patient,gender,languages,login_mobile
+D01,C01,Dr. Arun Kumar,General,"MBBS, MD",12,300,10,Male,Tamil,9000000011
+D02,C01,Dr. Meena Devi,Child care,"MBBS, DCH",8,350,15,Female,Tamil,9000000012
+D03,C01,Dr. Farook Ali,Skin,"MBBS, DDVL",6,400,10,Male,Tamil,9000000013
+D04,C02,Dr. Priya Raman,General,MBBS,5,250,10,Female,Tamil,9000000014
+D05,C02,Dr. Joseph Raj,Ortho,"MBBS, MS Ortho",15,500,15,Male,"Tamil, English",9000000015
+D06,C03,Dr. S. Karthik,General,MBBS,4,300,20,Male,"Tamil, English",9000002006
+D07,C03,Dr. Nandhini,Child care,"MBBS, DCH",30,400,20,Female,"Tamil, English, Malayalam",9000002007
+D08,C03,Dr. Mohamed Rafi,Skin,"MBBS, DDVL",11,150,5,Male,"Tamil, Telugu",9000002008
+D09,C03,Dr. Grace Mary,Ortho,"MBBS, D.Ortho",18,500,10,Female,Tamil,9000002009
+D10,C04,Dr. R. Venkatesh,Dental,BDS,26,400,10,Male,"Tamil, Telugu",9000002010
+D11,C04,Dr. Sowmya Narayanan,Eye,"MBBS, DO",17,500,5,Female,"Tamil, Telugu",9000002011
+D12,C04,Dr. Balaji,ENT,"MBBS, DLO",23,150,15,Male,Tamil,9000002012
+D13,C04,Dr. K. Revathi,Gynaecology,"MBBS, DGO",12,400,20,Female,Tamil,9000002013
+D14,C05,Dr. Antony Xavier,Cardiology,"MBBS, MD, DM",20,750,5,Male,"Tamil, English, Malayalam",9000002014
+D15,C05,Dr. Fathima Begum,Diabetes,"MBBS, Dip. Diabetology",28,150,15,Female,"Tamil, English",9000002015
+D16,C05,Dr. Harini,General,MBBS,17,150,5,Female,"Tamil, English",9000002016
+D17,C05,Dr. G. Manikandan,Child care,"MBBS, DCH",25,300,20,Male,"Tamil, English",9000002017
+D18,C06,Dr. Deepika,Skin,"MBBS, DDVL",11,500,15,Female,"Tamil, English, Malayalam",9000002018
+D19,C06,Dr. Sathish Kumar,Ortho,"MBBS, D.Ortho",2,750,15,Male,"Tamil, English, Malayalam",9000002019
+D20,C06,Dr. Yamuna,Dental,BDS,7,150,20,Female,"Tamil, English",9000002020
+D21,C06,Dr. P. Elango,Eye,"MBBS, DO",3,250,15,Male,"Tamil, English",9000002021
+D22,C07,Dr. Shalini,ENT,"MBBS, DLO",6,250,20,Female,"Tamil, English",9000002022
+D23,C07,Dr. Vignesh,Gynaecology,"MBBS, DGO",14,750,5,Male,"Tamil, English",9000002023
+D24,C07,Dr. Kamala,Cardiology,"MBBS, MD, DM",7,750,20,Female,"Tamil, English",9000002024
+D25,C07,Dr. Ibrahim,Diabetes,"MBBS, Dip. Diabetology",19,300,10,Male,"Tamil, Telugu",9000002025
+D26,C08,Dr. Lavanya,General,MBBS,28,500,15,Female,Tamil,9000002026
+D27,C08,Dr. M. Saravanan,Child care,"MBBS, DCH",24,500,15,Male,"Tamil, English, Malayalam",9000002027
+D28,C08,Dr. Janani,Skin,"MBBS, DDVL",23,500,10,Female,"Tamil, English, Malayalam",9000002028
+D29,C08,Dr. David Selvam,Ortho,"MBBS, D.Ortho",6,150,10,Male,"Tamil, English, Malayalam",9000002029
+D30,C09,Dr. Uma Maheswari,Dental,BDS,6,250,10,Female,"Tamil, English, Malayalam",9000002030
+D31,C09,Dr. Prakash,Eye,"MBBS, DO",2,750,10,Male,Tamil,9000002031
+D32,C09,Dr. Nisha,ENT,"MBBS, DLO",10,300,5,Female,Tamil,9000002032
+D33,C09,Dr. T. Gopinath,Gynaecology,"MBBS, DGO",6,500,15,Male,"Tamil, Telugu",9000002033
+D34,C10,Dr. Aishwarya,Cardiology,"MBBS, MD, DM",21,400,10,Female,"Tamil, English, Malayalam",9000002034
+D35,C10,Dr. Ramesh Babu,Diabetes,"MBBS, Dip. Diabetology",24,0,20,Male,"Tamil, Telugu",9000002035
+D36,C10,Dr. Bhuvana,General,MBBS,30,500,20,Female,"Tamil, Telugu",9000002036
+D37,C10,Dr. Sanjay,Child care,"MBBS, DCH",14,500,5,Male,Tamil,9000002037
+D38,C11,Dr. Keerthana,Skin,"MBBS, DDVL",17,500,5,Female,"Tamil, Telugu",9000002038
+D39,C11,Dr. Abdul Kareem,Ortho,"MBBS, D.Ortho",8,150,10,Male,"Tamil, Telugu",9000002039
+D40,C11,Dr. Vasanthi,Dental,BDS,16,200,5,Female,"Tamil, Telugu",9000002040

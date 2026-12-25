@@ -360,15 +360,16 @@ export interface MyToken extends TokenRow {
 
 /** A patient's own appointments, newest day first. Guest bookings are left out: nobody checked that number. */
 const mySel = async () => `${await tokenCols()},clinics(name,slug,phone),doctors(name,speciality)`;
+const ofClinic = (id?: number) => (id ? `&clinic_id=eq.${id}` : "");
 /** Appointments that are still ahead of the patient (today or later and not finished). A person never has many of these. */
-export async function upcomingOfMobile(mobile: string, today: string): Promise<MyToken[]> {
-  const res = await rest(`tokens?mobile=eq.${q(mobile)}&day=gte.${today}&status=in.(waiting,serving,skipped)&select=${await mySel()}&order=day.asc,queue_ts.asc&limit=50`);
+export async function upcomingOfMobile(mobile: string, today: string, clinicId?: number): Promise<MyToken[]> {
+  const res = await rest(`tokens?mobile=eq.${q(mobile)}&day=gte.${today}&status=in.(waiting,serving,skipped)&select=${await mySel()}&order=day.asc,queue_ts.asc&limit=50${ofClinic(clinicId)}`);
   return (await res.json()) as MyToken[];
 }
 /** One page of the patient's history, newest first. Asks for one extra row to know whether there is more. */
-export async function historyOfMobile(mobile: string, today: string, offset: number, size: number): Promise<{ rows: MyToken[]; more: boolean }> {
+export async function historyOfMobile(mobile: string, today: string, offset: number, size: number, clinicId?: number): Promise<{ rows: MyToken[]; more: boolean }> {
   const res = await rest(
-    `tokens?mobile=eq.${q(mobile)}&or=(day.lt.${today},status.in.(done,cancelled))&select=${await mySel()}&order=day.desc,queue_ts.desc&limit=${size + 1}&offset=${offset}`,
+    `tokens?mobile=eq.${q(mobile)}&or=(day.lt.${today},status.in.(done,cancelled))&select=${await mySel()}&order=day.desc,queue_ts.desc&limit=${size + 1}&offset=${offset}${ofClinic(clinicId)}`,
   );
   const rows = (await res.json()) as MyToken[];
   return { rows: rows.slice(0, size), more: rows.length > size };
@@ -438,17 +439,35 @@ export interface NotificationRow {
   read_at: string | null;
 }
 
+/** Waiting tokens whose booked time is within the next `hours`. */
+export async function tokensSlotSoon(nowMs: number, hours: number): Promise<TokenRow[]> {
+  const from = new Date(nowMs).toISOString();
+  const to = new Date(nowMs + hours * 3_600_000).toISOString();
+  const res = await rest(`tokens?status=eq.waiting&mobile=not.is.null&slot_at=gt.${from}&slot_at=lte.${to}&select=${await tokenCols()}&order=slot_at.asc&limit=1000`);
+  return (await res.json()) as TokenRow[];
+}
+
+/** Which of these tokens already have a notification of this kind. */
+export async function notifiedTokens(kind: string, tokenIds: number[]): Promise<Set<number>> {
+  if (!tokenIds.length) return new Set();
+  const res = await rest(`notifications?kind=eq.${q(kind)}&token_id=in.(${tokenIds.join(",")})&select=token_id`);
+  return new Set(((await res.json()) as { token_id: number }[]).map((r) => r.token_id));
+}
+
 export async function addNotification(n: { mobile: string; token_id: number | null; kind: string; title: string; body: string; url: string }): Promise<void> {
   await rest("notifications", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(n) });
 }
 
-export async function notificationsOf(mobile: string): Promise<NotificationRow[]> {
-  const res = await rest(`notifications?mobile=eq.${q(mobile)}&select=id,token_id,kind,title,body,url,created_at,read_at&order=created_at.desc&limit=50`);
+export async function notificationsOf(mobile: string, clinicId?: number): Promise<NotificationRow[]> {
+  // a notification belongs to the clinic of its token
+  const only = clinicId ? `,tokens!inner(clinic_id)&tokens.clinic_id=eq.${clinicId}` : "";
+  const res = await rest(`notifications?mobile=eq.${q(mobile)}&select=id,token_id,kind,title,body,url,created_at,read_at${only}&order=created_at.desc&limit=50`);
   return (await res.json()) as NotificationRow[];
 }
 
-export async function markNotificationsRead(mobile: string): Promise<void> {
-  await rest(`notifications?mobile=eq.${q(mobile)}&read_at=is.null`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ read_at: new Date().toISOString() }) });
+export async function markNotificationsRead(mobile: string, ids?: number[]): Promise<void> {
+  if (ids && !ids.length) return;
+  await rest(`notifications?mobile=eq.${q(mobile)}&read_at=is.null${ids ? `&id=in.(${ids.join(",")})` : ""}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ read_at: new Date().toISOString() }) });
 }
 
 export interface SubRow {

@@ -5,10 +5,10 @@
 //   SMS_API_KEY = the Fast2SMS API key
 // The app makes and checks the code itself (lib/otp.ts).
 //
-// Alerts (booked, near, called, ...) are NOT connected yet: they need DLT templates and Fast2SMS's DLT SMS route.
-// Patients still get them in the app and by push.
+// Alerts by SMS: only "booked" and "near", through Fast2SMS's DLT route. Set SMS_SENDER_ID, SMS_TEMPLATE_BOOKED and
+// SMS_TEMPLATE_NEAR (the Message IDs of the DLT-approved templates, wording as in lib/texts.ts) together with SMS_API_KEY.
 
-export type SmsKind = "otp" | "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished";
+export type SmsKind = "otp" | "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder";
 
 export interface SmsJob {
   mobile: string;
@@ -19,13 +19,41 @@ export interface SmsJob {
   vars: Record<string, string>;
 }
 
-/** Alerts are sent by SMS only when this is true. Keep it false until the alert templates are connected below. */
+/** The values of each template, in the order they appear in its wording. */
+const DLT: Partial<Record<SmsKind, { env: string; vars: string[] }>> = {
+  booked: { env: "SMS_TEMPLATE_BOOKED", vars: ["clinic", "doctor", "when", "n", "url"] },
+  near: { env: "SMS_TEMPLATE_NEAR", vars: ["clinic", "n", "doctor", "ahead", "url"] },
+};
+
+/** Alerts are sent by SMS only when the key, the sender id and both templates are set. */
 export function smsConfigured(): boolean {
-  return false;
+  const e = process.env;
+  return Boolean(e.SMS_API_KEY && e.SMS_SENDER_ID && e.SMS_TEMPLATE_BOOKED && e.SMS_TEMPLATE_NEAR);
+}
+
+async function sendDlt(job: SmsJob): Promise<void> {
+  const tpl = DLT[job.kind];
+  const key = process.env.SMS_API_KEY;
+  const sender = process.env.SMS_SENDER_ID;
+  const id = tpl && process.env[tpl.env];
+  if (!tpl || !key || !sender || !id) throw new Error(`SMS_NOT_CONFIGURED: ${job.kind}`);
+  // "|" separates the values, and DLT allows about 30 characters in a name
+  const values = tpl.vars.map((v) => {
+    const x = (job.vars[v] ?? "").replace(/\|/g, " ");
+    return v === "url" ? x : x.slice(0, 30);
+  });
+  const query = new URLSearchParams({ route: "dlt", sender_id: sender, message: id, variables_values: values.join("|"), numbers: job.mobile });
+  await check(await fetch(`https://www.fast2sms.com/dev/bulkV2?${query}`, { headers: { authorization: key }, signal: AbortSignal.timeout(10000) }));
+}
+
+// Fast2SMS reports failures as {"return": false, "message": "..."}.
+async function check(res: Response): Promise<void> {
+  const body = (await res.json().catch(() => null)) as { return?: boolean; message?: unknown } | null;
+  if (!res.ok || body?.return !== true) throw new Error(`Fast2SMS failed ${res.status}: ${String(body?.message ?? "")}`);
 }
 
 export async function sendSms(job: SmsJob): Promise<void> {
-  if (job.kind !== "otp") throw new Error("SMS_NOT_CONFIGURED: alert SMS is not connected yet");
+  if (job.kind !== "otp") return sendDlt(job);
   const key = process.env.SMS_API_KEY;
   if (!key) throw new Error("SMS_NOT_CONFIGURED: set SMS_API_KEY");
 
@@ -34,7 +62,5 @@ export async function sendSms(job: SmsJob): Promise<void> {
   const res = await fetch(`https://www.fast2sms.com/dev/bulkV2?${query}`, {
     signal: AbortSignal.timeout(10000),
   });
-  // Fast2SMS reports failures as {"return": false, "message": "..."}.
-  const body = (await res.json().catch(() => null)) as { return?: boolean; message?: unknown } | null;
-  if (!res.ok || body?.return !== true) throw new Error(`Fast2SMS failed ${res.status}: ${String(body?.message ?? "")}`);
+  await check(res);
 }

@@ -7,7 +7,7 @@ import { dayKind, slotsFor, windowsFor } from "@/lib/slots";
 import type { DoctorRow, TokenRow } from "@/lib/types";
 import type { ExtraSlots } from "@/lib/extra";
 import { appUrl, json } from "@/lib/http";
-import { refreshTimes } from "@/lib/settingsOps";
+import { refreshTimes, tvConfig } from "@/lib/settingsOps";
 import { todayIST } from "@/lib/time";
 import { buildStaffView } from "@/lib/views";
 
@@ -25,6 +25,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   return json({
     ...buildStaffView(a.clinic, doctors, d, tokens, a.role, `${appUrl()}/c/${a.clinic.slug}`, day),
     refreshSec: (await refreshTimes()).staff,
+    tvOn: (await tvConfig(a.clinic.id)).on,
     extras: { appName: extras.appName ?? "", specialities: extras.specialities ?? "" },
     slotsLeft: d ? await slotsLeft(d, tokens, extras.slots?.[d.id] ?? [], day) : null,
   });

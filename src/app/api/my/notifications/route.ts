@@ -6,7 +6,7 @@ export async function GET(req: Request) {
   const s = await getSession(req);
   if (!s) return fail("LOGIN_REQUIRED", 401);
   if (!dbEnabled()) return fail("NO_DB", 503);
-  const list = await notificationsOf(s.mobile);
+  const list = await notificationsOf(s.mobile, s.clinicId);
   return json({ unread: list.filter((n) => !n.read_at).length, notifications: list });
 }
 
@@ -15,6 +15,6 @@ export async function POST(req: Request) {
   const s = await getSession(req);
   if (!s) return fail("LOGIN_REQUIRED", 401);
   if (!dbEnabled()) return fail("NO_DB", 503);
-  await markNotificationsRead(s.mobile);
+  await markNotificationsRead(s.mobile, s.clinicId ? (await notificationsOf(s.mobile, s.clinicId)).map((n) => n.id) : undefined);
   return json({ ok: true });
 }

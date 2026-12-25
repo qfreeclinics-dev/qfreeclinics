@@ -21,3 +21,8 @@ test("a session for a non-Indian-mobile value is refused", async () => {
   const t = await createSession("1234567890");
   assert.equal(await readSession(t), null);
 });
+
+test("a login from a clinic's page remembers that clinic", async () => {
+  const t = await createSession("9876543210", null, Date.now(), 7);
+  assert.deepEqual(await readSession(t), { mobile: "9876543210", name: null, clinicId: 7 });
+});

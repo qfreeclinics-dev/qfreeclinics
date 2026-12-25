@@ -1,0 +1,41 @@
+﻿id,clinic_id,doctor_id,patient_id,patient_name,mobile,day,type,demo_action
+A01,C01,D01,P01,Ravi,9000000031,Today,Online,Call next
+A02,C01,D01,P02,Lakshmi,9000000032,Today,Walk-in,Done
+A03,C01,D01,P03,Suresh,9000000033,Today,Walk-in,Did not come
+A04,C01,D01,P04,Anitha,9000000034,Today,Online,Move my turn back
+A05,C01,D01,P05,Imran,9000000035,Today,Walk-in,Cancel
+A06,C01,D01,P06,Divya,9000000036,Today,Walk-in,Call next
+A07,C01,D01,P07,Ganesh,9000000037,Today,Online,Done
+A08,C01,D01,P08,Muthu,9000004008,Today,Walk-in,Did not come
+A09,C01,D02,P09,Selvaraj,9000004009,Today,Walk-in,Move my turn back
+A10,C01,D03,P10,Priyanka,9000004010,Today,Online,Cancel
+A11,C02,D04,P11,A. Rajkumar,9000004011,Today,Walk-in,Call next
+A12,C02,D05,P12,S. Meenakshi,9000004012,Today,Walk-in,Done
+A13,C03,D06,P13,John Peter,9000004013,Today,Online,Did not come
+A14,C03,D07,P14,Ayesha,9000004014,Today,Walk-in,Move my turn back
+A15,C03,D08,P15,Karuppasamy,9000004015,Today,Walk-in,Cancel
+A16,C03,D09,P16,Baby Nila,9000004016,Today,Online,Call next
+A17,C04,D10,P17,Mr. Chinnasamy,9000004017,Today,Walk-in,Done
+A18,C04,D11,P18,Kasturi Bai,9000004018,Today,Walk-in,Did not come
+A19,C04,D12,P19,Arjun K,9000004019,Today,Online,Move my turn back
+A20,C04,D13,P20,Sneha,9000004020,Today,Walk-in,Cancel
+A21,C05,D14,P21,Thamizharasi,9000004021,Today,Walk-in,Call next
+A22,C05,D15,P22,Venkata Subramanian,9000004022,Today,Online,Done
+A23,C05,D16,P23,Om,9000004023,Today,Walk-in,Did not come
+A24,C05,D17,P24,Christopher Jebaraj Samuel,9000004024,Today,Walk-in,Move my turn back
+A25,C06,D18,P25,R.K. Pandian,9000004025,Today,Online,Cancel
+A26,C06,D19,P26,Zainab,9000004026,Today,Walk-in,Call next
+A27,C06,D20,P27,Hari Prasad,9000004027,Today,Walk-in,Done
+A28,C01,D01,P28,Valliammal,9000004028,Today,Online,Did not come
+A29,C01,D02,P29,Dinesh,9000004029,Today,Walk-in,Move my turn back
+A30,C01,D03,P30,Swathi,9000004030,Today,Walk-in,Cancel
+A31,C02,D04,P31,முருகன்,9000004031,Tomorrow,Online,Call next
+A32,C02,D05,P32,கவிதா,9000004032,Tomorrow,Walk-in,Done
+A33,C03,D06,P33,செல்வராணி,9000004033,Tomorrow,Walk-in,Did not come
+A34,C03,D07,P34,Nila M,9000004034,Tomorrow,Online,Move my turn back
+A35,C03,D08,P35,Sakthivel,9000004035,Tomorrow,Walk-in,Cancel
+A36,C03,D09,P36,Rahul Sharma,9000004036,Tomorrow,Walk-in,Call next
+A37,C04,D10,P37,Padma,9000004037,Tomorrow,Online,Done
+A38,C04,D11,P38,Iyyappan,9000004038,Tomorrow,Walk-in,Did not come
+A39,C04,D12,P39,Jennifer,9000004039,Tomorrow,Walk-in,Move my turn back
+A40,C04,D13,P40,Ponnusamy,9000004040,Tomorrow,Online,Cancel

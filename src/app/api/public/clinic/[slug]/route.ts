@@ -4,7 +4,7 @@ import { clientIp, fail, json } from "@/lib/http";
 import { allow } from "@/lib/rateLimit";
 import { extraCount } from "@/lib/extra";
 import { clinicExtras } from "@/lib/extrasOps";
-import { refreshTimes } from "@/lib/settingsOps";
+import { refreshTimes, tvConfig } from "@/lib/settingsOps";
 import { addDays, todayIST } from "@/lib/time";
 import { isSlug } from "@/lib/validate";
 import { buildClinicView } from "@/lib/views";
@@ -37,5 +37,5 @@ async function loadView(slug: string) {
   }
   const listed = [extras.specialities, ...view.doctors.map((v) => v.speciality)].flatMap((s) => (s ?? "").split(","));
   const specialities = [...new Map(listed.map((s) => s.trim()).filter(Boolean).map((s) => [s.toLowerCase(), s])).values()];
-  return { ...view, appName: extras.appName ?? "", specialities, refreshSec: (await refreshTimes()).clinic };
+  return { ...view, appName: extras.appName ?? "", specialities, refreshSec: (await refreshTimes()).clinic, tv: await tvConfig(c.id) };
 }

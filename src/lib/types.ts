@@ -144,6 +144,8 @@ export interface ClinicView {
   specialities?: string[];
   /** seconds between refreshes, set by the super admin */
   refreshSec?: number;
+  /** waiting-room TV, set by the super admin for each clinic */
+  tv?: { on: boolean; sec: number };
   slug: string;
   name: string;
   address: string | null;
@@ -214,6 +216,7 @@ export interface StaffTokenView {
 export interface StaffView {
   extras?: { appName: string; specialities: string };
   slotsLeft?: number | null;
+  tvOn?: boolean;
   /** seconds between refreshes, set by the super admin */
   refreshSec?: number;
   clinic: ClinicRow & { link: string };

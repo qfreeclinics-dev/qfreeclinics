@@ -135,7 +135,7 @@ export default function Schedule({ id }: { id: string }) {
                 {open === s.at && (
                   <form onSubmit={(e) => book(e, s.at)} className="inline">
                     <div className="two">
-                      <label>{t("name")}<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required /></label>
+                      <label>{t("name")}<input autoFocus value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required /></label>
                       <label>{t("mobile")}<input inputMode="numeric" value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} maxLength={14} required /></label>
                     </div>
                     <p className="hint">{t("accountHint")}</p>

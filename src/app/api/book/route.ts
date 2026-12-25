@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   const d = await doctorById(doctorId);
   const c = d ? await getClinic(d.clinic_id) : null;
   if (!d || !c || c.status === "pending") return fail("NOT_FOUND", 404);
+  if (s.clinicId && s.clinicId !== c.id) return fail("LOGIN_REQUIRED", 401); // logged in on another clinic's page
   if (c.status !== "active") return fail("NOT_ACTIVE", 403);
   // no time picked: the end of today's line
   const who = { name, mobile: s.mobile, source: "online" as const, ipHash: await ipHash(req) };

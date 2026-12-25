@@ -270,6 +270,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
 .cp-actions .btn.big{flex:1.6;font-size:16px}
 .cp-actions .cp-login{background:#fff;color:var(--top)}
 .cp-small{padding:20px 18px}.cp-small .cp-logo{width:72px;height:72px;font-size:34px}
+.cp-specs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.cp-specs span{background:#fff;color:var(--top);border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700}
 .cp-roles{display:flex;gap:8px}.cp-roles span{background:rgba(255,255,255,.16);border-radius:99px;padding:3px 12px;font-size:12px;font-weight:700}
 .cp-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;padding:0;list-style:none}
 .cp-steps li{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border-radius:14px;padding:10px 6px;font-size:12px;font-weight:600;text-align:center;color:var(--mut);box-shadow:var(--shadow)}

@@ -44,7 +44,7 @@ export function whenText(t: Pick<TokenRow, "day" | "slot_at">): string {
  * Tells one patient: in-app notification (always, it is also their history), web push, and SMS.
  * SMS is the fallback: it is sent only when push did not reach the patient (or for a nurse-made booking).
  */
-export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: AlertKind, ahead?: number, extra: { until?: string; mins?: number; reason?: string } = {}): Promise<void> {
+export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: AlertKind, ahead?: number, extra: { until?: string; mins?: number; reason?: string; sms?: boolean } = {}): Promise<void> {
   if (!t.mobile) return;
   const url = `${appUrl()}/t/${t.code}`;
   const vars = { clinic: c.name, doctor: d.name, n: t.number, ahead, when: whenText(t), ...extra };
@@ -63,7 +63,8 @@ export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: Aler
       if (r === "gone") await deleteSub(s.endpoint);
     }
   }
-  const wantSms = kind === "booked" ? t.source === "nurse" : !pushed;
+  // SMS costs money, so only two messages use it: the booking, and the first "patients before you". And only when push did not reach.
+  const wantSms = !pushed && (kind === "booked" || (kind === "near" && extra.sms === true));
   if (wantSms && smsConfigured()) {
     try {
       await sendSms({ mobile: t.mobile, kind, text: smsText(kind, { ...vars, url }), vars: { clinic: c.name, doctor: d.name, n: String(t.number), ahead: String(ahead ?? ""), when: vars.when, until: extra.until ?? "", mins: String(extra.mins ?? ""), url } });
@@ -82,7 +83,7 @@ export async function runAlerts(c: ClinicRow, d: DoctorRow): Promise<void> {
   for (const t of called) if (await claimAlert(t.id, "called_sent_at")) await notify(c, d, t, "called");
   for (const { token, ahead, level, claim } of near) {
     const also = claim.filter((l) => l !== level).map((l) => COL[l]);
-    if (await claimAlert(token.id, COL[level], also)) await notify(c, d, token, "near", ahead);
+    if (await claimAlert(token.id, COL[level], also)) await notify(c, d, token, "near", ahead, { sms: claim.includes(5) });
   }
 }
 

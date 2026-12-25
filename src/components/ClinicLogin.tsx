@@ -30,8 +30,8 @@ export default function ClinicLogin({ slug }: { slug: string }) {
         </div>
       </div>
       <Card>
-        <p className="hint">{t(data && !data.patientLogin ? "cp_staffOnly" : "cp_loginHint")}</p>
-        <LoginBox onDone={done} />
+        <p className="hint">{t("cp_loginHint")}</p>
+        <LoginBox onDone={done} clinic={slug} />
       </Card>
       <PoweredBy />
     </Page>

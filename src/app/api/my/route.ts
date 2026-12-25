@@ -1,5 +1,5 @@
 import { shownNumber } from "@/lib/numbering";
-import { dbEnabled, historyOfMobile, upcomingOfMobile } from "@/lib/db";
+import { dbEnabled, getClinic, historyOfMobile, upcomingOfMobile } from "@/lib/db";
 import { fail, json } from "@/lib/http";
 import { istParts } from "@/lib/slots";
 import { getSession } from "@/lib/session";
@@ -14,7 +14,8 @@ export async function GET(req: Request) {
   if (!dbEnabled()) return fail("NO_DB", 503);
   const today = todayIST();
   const offset = Math.min(100000, Math.max(0, Math.floor(Number(new URL(req.url).searchParams.get("offset")) || 0)));
-  const [up, hist] = await Promise.all([offset === 0 ? upcomingOfMobile(s.mobile, today) : Promise.resolve([]), historyOfMobile(s.mobile, today, offset, PAGE)]);
+  const [up, hist] = await Promise.all([offset === 0 ? upcomingOfMobile(s.mobile, today, s.clinicId) : Promise.resolve([]), historyOfMobile(s.mobile, today, offset, PAGE, s.clinicId)]);
+  const home = s.clinicId ? ((await getClinic(s.clinicId))?.slug ?? null) : null;
   const row = (t: (typeof up)[number]) => ({
     code: t.code,
     number: shownNumber(t.number),
@@ -28,5 +29,5 @@ export async function GET(req: Request) {
     doctor: t.doctors?.name ?? "",
     speciality: t.doctors?.speciality ?? null,
   });
-  return json({ mobile: s.mobile, name: s.name, upcoming: up.map(row), history: hist.rows.map(row), more: hist.more, next: offset + PAGE });
+  return json({ mobile: s.mobile, name: s.name, home, upcoming: up.map(row), history: hist.rows.map(row), more: hist.more, next: offset + PAGE });
 }

@@ -10,7 +10,7 @@ import PushPrompt from "./PushPrompt";
 
 interface Appt { code: string; number: number; name: string; day: string; time: string | null; status: string; cancelReason: string | null; clinic: string; clinicSlug: string; doctor: string; speciality: string | null }
 interface Notice { id: number; title: string; body: string; url: string | null; created_at: string; read_at: string | null }
-interface My { mobile: string; name: string | null; upcoming: Appt[]; history: Appt[]; more: boolean; next: number }
+interface My { mobile: string; name: string | null; home: string | null; upcoming: Appt[]; history: Appt[]; more: boolean; next: number }
 
 /** The patient's own page: upcoming appointments, history of every visit, and notifications. */
 export default function MyPage() {
@@ -67,7 +67,7 @@ export default function MyPage() {
 
   if (!my) return <Page title={t("myAppointments")} back="/"><Skeleton /></Page>;
   return (
-    <Page title={t("myAppointments")} back="/">
+    <Page title={t("myAppointments")} back={my.home ? `/c/${my.home}` : "/"}>
       <p className="muted center">{my.name ? `${my.name} · ` : ""}{my.mobile}</p>
       <PushPrompt />
       <div className="tabs">

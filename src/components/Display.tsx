@@ -7,7 +7,11 @@ import type { ClinicView } from "@/lib/types";
 /** Waiting-room TV: one big card per doctor. A beep plays when a new number is called (tap the bell once to allow sound). */
 export default function Display({ slug }: { slug: string }) {
   const { t } = useApp();
-  const { data, error } = usePoll<ClinicView>(`/api/public/clinic/${slug}`, 4000);
+  const [ms, setMs] = useState(5000);
+  const { data, error } = usePoll<ClinicView>(`/api/public/clinic/${slug}`, ms);
+  useEffect(() => {
+    if (data?.tv) setMs(data.tv.sec * 1000);
+  }, [data?.tv]);
   const [sound, setSound] = useState(false);
   const ctx = useRef<AudioContext | null>(null);
   const prev = useRef<Record<number, number | null>>({});
@@ -38,6 +42,7 @@ export default function Display({ slug }: { slug: string }) {
   }
 
   if (!data) return <div className="tv"><p>{error ? t("e_" + error) : t("loading")}</p></div>;
+  if (!data.tv?.on) return <div className="tv"><h1>{data.name}</h1><p>{t("tvOff")}</p><span /></div>;
   return (
     <div className="tv">
       <header>

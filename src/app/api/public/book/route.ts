@@ -10,7 +10,7 @@ const STATUS: Record<string, number> = {
 
 /**
  * Guest booking: no login, so the number is not verified yet. The guest gets the link of the token (kept on their phone)
- * and an on-screen vibration alert. Whoever later logs in with that number (OTP) sees the booking and may manage it.
+ * and an on-screen alert. Whoever later logs in with that number (OTP) sees the booking and may manage it.
  */
 export async function POST(req: Request) {
   if (!allow("gb-ip:" + clientIp(req), 30, 3_600_000)) return fail("RATE_LIMITED", 429);
@@ -29,6 +29,8 @@ export async function POST(req: Request) {
   const c = d ? await getClinic(d.clinic_id) : null;
   if (!d || !c || c.status === "pending") return fail("NOT_FOUND", 404);
   if (c.status !== "active") return fail("NOT_ACTIVE", 403);
+  // the clinic chooses whether patients must log in
+  if (c.patient_login) return fail("LOGIN_REQUIRED", 401);
   // no time picked: the end of today's line
   const who = { name, mobile, source: "guest" as const, ipHash: await ipHash(req) };
   const r = typeof body.slotAt === "string" ? await bookSlot(c, d, { ...who, slotAt: body.slotAt }) : await bookNext(c, d, who);

@@ -61,7 +61,7 @@ export default function Settings({ id }: { id: string }) {
   const c = view.clinic;
 
   return (
-    <Page title={t("settings")} tabs={id} back={`/clinic/${id}`} right={<LogoutButton />}>
+    <Page title={t("settings")} tabs={id} back={`/clinic/${id}`} right={<LogoutButton slug={c.slug} />}>
       <Card title={t("patientLink")}>
         <p className="link">{c.link}</p>
         <button className="btn ghost full" onClick={() => navigator.clipboard?.writeText(c.link)}>{t("copyLink")}</button>
