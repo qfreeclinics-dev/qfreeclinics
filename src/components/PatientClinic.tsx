@@ -184,6 +184,8 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </Card>
       )}
 
+      {loggedIn && <PushPrompt />}
+
       <InstallApp slug={slug} logoVersion={data.logoVersion} name={data.appName || data.name} />
 
       <ol className="cp-steps">
@@ -278,7 +280,6 @@ export default function PatientClinic({ slug }: { slug: string }) {
             </Card>
           ) : (
             <>
-              {loggedIn && <PushPrompt />}
               <form onSubmit={submit}>
                 <Card title={t("confirmBooking")}>
                   <p><b>{doc.name}</b> · {dayLabel(day)} · {at ? at.slice(11, 16) : t("cp_nextAbout", { time: nextAt })}</p>

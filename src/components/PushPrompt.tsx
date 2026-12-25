@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Card } from "./ui";
@@ -11,39 +11,112 @@ const iosInBrowser = () =>
   (/iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) &&
   (navigator as unknown as { standalone?: boolean }).standalone !== true;
 
-/** "Get alerts on this phone" for a logged-in patient. Renders nothing when it is not useful. */
+const installedApp = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+
+// "Later" keeps the box away for a while; closing the app forgets it, so the next opening reminds again.
+const SNOOZE_KEY = "ct_push_later";
+const SNOOZE_MS = 30 * 60000;
+const snoozed = () => {
+  try {
+    return Date.now() - Number(sessionStorage.getItem(SNOOZE_KEY) ?? 0) < SNOOZE_MS;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * "Get alerts on this phone" for a logged-in patient. Renders nothing when it is not useful.
+ * In the installed app a box in the middle of the screen explains why and keeps reminding until notifications are on.
+ */
 export default function PushPrompt() {
   const { t } = useApp();
   const [show, setShow] = useState(false);
   const [res, setRes] = useState<PushResult | null>(null);
   const [needsHomeScreen, setNeedsHomeScreen] = useState(false);
+  const [modal, setModal] = useState(false);
+  const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    void (async () => {
+    const check = async () => {
       const me = await api<{ mobile: string | null }>("/api/me");
       const key = await api<{ key: string | null }>("/api/push/key");
       if (!me.ok || !me.data.mobile || !key.data.key) return;
       if (pushSupported()) {
-        if (!(await pushActive())) setShow(true);
+        const on = await pushActive();
+        setShow(!on);
+        // blocked earlier: the browser will not ask again, so the box explains how to switch it on in the settings
+        setRes(!on && Notification.permission === "denied" ? "denied" : null);
+        setModal(!on && installedApp() && !snoozed());
       } else if (iosInBrowser()) {
         setNeedsHomeScreen(true);
         setShow(true);
       }
-    })();
+    };
+    void check();
+    // coming back to the app (for example from the phone's settings) checks again
+    const back = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, []);
 
+  useEffect(() => {
+    const d = box.current;
+    if (modal && d && !d.open) d.showModal();
+  }, [modal]);
+
+  async function allow() {
+    const r = await enablePush();
+    setRes(r);
+    if (r === "ok") {
+      setModal(false);
+      setShow(false);
+    }
+  }
+
+  function later() {
+    try {
+      sessionStorage.setItem(SNOOZE_KEY, String(Date.now()));
+    } catch {
+      /* storage blocked */
+    }
+    setModal(false);
+  }
+
   if (!show) return null;
+  const blocked = res === "denied";
   return (
-    <Card tone="info">
-      <p>{t("pushAsk")}</p>
-      {needsHomeScreen ? (
-        <p className="hint">{t("push_unsupported")}</p>
-      ) : (
-        <button className="btn full" onClick={async () => { const r = await enablePush(); setRes(r); if (r === "ok") setShow(false); }}>
-          {t("pushEnable")}
-        </button>
+    <>
+      <Card tone="info">
+        <p>{t("pushAsk")}</p>
+        {needsHomeScreen ? (
+          <p className="hint">{t("push_unsupported")}</p>
+        ) : (
+          <button className="btn full" onClick={allow}>
+            {t("pushEnable")}
+          </button>
+        )}
+        {res && res !== "ok" && <p className="err">{t("push_" + res)}</p>}
+      </Card>
+      {modal && (
+        // closes with the Android back key too, which counts as "Later"
+        <dialog ref={box} className="ask" aria-labelledby="push-title" onClose={later}>
+          <div className="ask-icon" aria-hidden="true">🔔</div>
+          <p id="push-title">{t("pushTitle")}</p>
+          <ul className="push-why">
+            <li>{t("pushWhy1")}</li>
+            <li>{t("pushWhy2")}</li>
+            <li>{t("pushWhy3")}</li>
+          </ul>
+          <p className="hint">{t(blocked ? "pushBlockedSteps" : "pushHow")}</p>
+          {res && res !== "ok" && !blocked && <p className="err">{t("push_" + res)}</p>}
+          <div className="ask-row">
+            <button type="button" className="btn ghost" onClick={later}>{t("pushLater")}</button>
+            {!blocked && <button type="button" className="btn" onClick={allow}>{t("pushAllow")}</button>}
+          </div>
+        </dialog>
       )}
-      {res && res !== "ok" && <p className="err">{t("push_" + res)}</p>}
-    </Card>
+    </>
   );
 }
