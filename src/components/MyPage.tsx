@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, dayLabel } from "./client";
 import { useApp } from "./AppProvider";
+import { logoutHome } from "./home";
 import { Card, MoreButton, Page, Skeleton } from "./ui";
 import PushPrompt from "./PushPrompt";
 
@@ -46,8 +47,7 @@ export default function MyPage() {
   }
 
   async function logout() {
-    await api("/api/auth/logout", "POST");
-    router.replace("/");
+    router.replace(await logoutHome());
   }
 
   const card = (a: Appt) => (

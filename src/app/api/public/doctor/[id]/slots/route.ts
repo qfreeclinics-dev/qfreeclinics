@@ -1,4 +1,6 @@
 import { bookedSlots, closedDaysOf, daysOfDoctor, dbEnabled, doctorById, getClinic, hoursOfDoctor } from "@/lib/db";
+import { extraWindows } from "@/lib/extra";
+import { doctorExtra } from "@/lib/extrasOps";
 import { clientIp, fail, json } from "@/lib/http";
 import { bookingWindow } from "@/lib/leave";
 import { isLive } from "@/lib/plan";
@@ -23,7 +25,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (closed) return json({ day, kind: "off", closed: true, reason: closed.reason, slots: [] });
   const [hours, days, booked] = await Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day), bookedSlots(d.id, day, day)]);
   const open = isLive(c, day) && d.active;
-  const slots = open ? slotsFor(day, d.consult_minutes, windowsFor(day, hours, days), booked.map((b) => b.slot_at), Date.now(), 5) : [];
+  const slots = open ? slotsFor(day, d.consult_minutes, [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(c.id, d.id), day)], booked.map((b) => b.slot_at), Date.now(), 5) : [];
   const queue = day === today ? await queueOffer(c, d) : null;
   // only counts and times: no patient information
   return json({ day, kind: dayKind(day, hours, days), slots, queue });

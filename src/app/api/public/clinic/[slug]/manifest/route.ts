@@ -1,4 +1,5 @@
 import { dbEnabled, getClinicBySlug, getLogo } from "@/lib/db";
+import { clinicExtras } from "@/lib/extrasOps";
 import { decodeLogo } from "@/lib/logo";
 import { fail } from "@/lib/http";
 import { isSlug } from "@/lib/validate";
@@ -15,12 +16,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
   if (img) icons.push({ src: `/api/public/clinic/${slug}/logo?v=${c.logo_version}`, sizes: "512x512 192x192", type: img.mime });
   icons.push({ src: "/brand/icon.svg", sizes: "any", type: "image/svg+xml" });
   icons.push({ src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" });
+  const appName = (await clinicExtras(c.id)).appName || c.name;
   const manifest = {
-    name: c.name,
-    short_name: c.name.slice(0, 12),
+    name: appName,
+    short_name: appName.slice(0, 12),
     description: `Book appointments at ${c.name}`,
     id: `/c/${slug}`,
-    start_url: `/c/${slug}`,
+    start_url: `/c/${slug}?home=1`,
     scope: "/",
     display: "standalone",
     background_color: "#f4f8f8",

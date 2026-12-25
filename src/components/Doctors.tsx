@@ -76,7 +76,7 @@ export default function Doctors({ id }: { id: string }) {
             <label>{t("f_speciality")}<input value={f.speciality} onChange={(e) => setF({ ...f, speciality: e.target.value })} maxLength={120} placeholder={t("dp_specialityEx")} /></label>
             <label>{t("f_qualification")}<input value={f.qualification} onChange={(e) => setF({ ...f, qualification: e.target.value })} maxLength={80} placeholder="MBBS, MD" /></label>
             <div className="two">
-              <label>{t("f_experience_years")}<input inputMode="numeric" value={f.exp} onChange={(e) => setF({ ...f, exp: e.target.value })} /></label>
+              <label>{t("f_experience_years")}<input inputMode="numeric" maxLength={2} value={f.exp} onChange={(e) => setF({ ...f, exp: e.target.value.replace(/\D/g, "").slice(0, 2) })} /></label>
               <label>{t("f_fee")}<input inputMode="numeric" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} /></label>
             </div>
             <label>{t("f_languages")}<input value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} maxLength={60} placeholder="Tamil, English" /></label>

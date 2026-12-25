@@ -2,6 +2,7 @@ import { dbEnabled, getClinic, getDoctor, tokenByCode, tokensOfDoctorDay } from 
 import { clientIp, fail, json } from "@/lib/http";
 import { allow } from "@/lib/rateLimit";
 import { getSession } from "@/lib/session";
+import { refreshTimes } from "@/lib/settingsOps";
 import { todayIST } from "@/lib/time";
 import { isCode } from "@/lib/validate";
 import { buildTokenView } from "@/lib/views";
@@ -18,5 +19,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ code: string }>
   const day = todayIST();
   const todays = t.day === day ? await tokensOfDoctorDay(d.id, day) : [];
   const session = await getSession(req);
-  return json(buildTokenView(c, d, todays, t, day, session?.mobile ?? null));
+  return json({ ...buildTokenView(c, d, todays, t, day, session?.mobile ?? null), refreshSec: (await refreshTimes()).token });
 }

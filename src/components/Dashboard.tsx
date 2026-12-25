@@ -5,6 +5,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, usePoll } from "./client";
 import { useApp } from "./AppProvider";
+import ExtraTokens from "./ExtraTokens";
+import { rememberClinic } from "./home";
+import { duration } from "@/lib/duration";
 import { Card, Msg, Page, useErr, Skeleton } from "./ui";
 import { ask } from "./ask";
 import LogoutButton from "./LogoutButton";
@@ -17,7 +20,11 @@ export default function Dashboard({ id }: { id: string }) {
   const err = useErr();
   const router = useRouter();
   const [sel, setSel] = useState<number | null>(null);
-  const { data, error, reload } = usePoll<StaffView>(`/api/clinic/${id}/queue${sel ? `?doctor=${sel}` : ""}`, 5000);
+  const [ms, setMs] = useState(20000);
+  const { data, error, reload } = usePoll<StaffView>(`/api/clinic/${id}/queue${sel ? `?doctor=${sel}` : ""}`, ms);
+  useEffect(() => {
+    if (data?.refreshSec) setMs(data.refreshSec * 1000);
+  }, [data?.refreshSec]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wName, setWName] = useState("");
@@ -28,6 +35,10 @@ export default function Dashboard({ id }: { id: string }) {
   useEffect(() => {
     if (error === "LOGIN_REQUIRED") router.replace(`/login?next=/clinic/${id}`);
   }, [error, id, router]);
+
+  useEffect(() => {
+    if (data?.clinic.slug) rememberClinic(data.clinic.slug);
+  }, [data?.clinic.slug]);
 
   if (!data) {
     return (
@@ -85,7 +96,7 @@ export default function Dashboard({ id }: { id: string }) {
         <div className="tk">{w.number}</div>
         <div className="who">
           <b>{w.name}</b>
-          <small>{w.mobile ?? t("noMobile")} · {t("waitedMin", { n: w.waitingMinutes })}</small>
+          <small>{w.mobile ?? t("noMobile")} · {t("waitedMin", { n: duration(w.waitingMinutes) })}</small>
           {w.slotTime && <span className="pill">🕒 {w.slotTime}</span>}
           {w.source === "walkin" && <span className="pill">{t("walkin")}</span>}
         </div>
@@ -151,7 +162,7 @@ export default function Dashboard({ id }: { id: string }) {
                   {data.serving.slotTime && <span className="pill">🕒 {data.serving.slotTime}</span>}
                   {data.serving.source === "walkin" && <span className="pill">{t("walkin")}</span>}
                   <small className="muted">
-                    {data.serving.mobile ? <a href={`tel:${data.serving.mobile}`}>{data.serving.mobile}</a> : t("noMobile")} · {t("inMin", { n: data.serving.servingMinutes ?? 0 })}
+                    {data.serving.mobile ? <a href={`tel:${data.serving.mobile}`}>{data.serving.mobile}</a> : t("noMobile")} · {t("inMin", { n: duration(data.serving.servingMinutes ?? 0) })}
                   </small>
                 </div>
               </div>
@@ -172,6 +183,10 @@ export default function Dashboard({ id }: { id: string }) {
             )}
             <Msg text={msg} />
           </Card>
+
+          {active && data.slotsLeft !== null && data.slotsLeft !== undefined && data.slotsLeft <= 5 && (
+            <ExtraTokens key={d.id} clinicId={id} doctorId={d.id} left={data.slotsLeft} consult={d.consult_minutes} onDone={reload} />
+          )}
 
           <Card title={t("addWalkin")}>
             <form onSubmit={(e) => void walkin(e)}>
@@ -216,7 +231,6 @@ export default function Dashboard({ id }: { id: string }) {
 
       <div className="links">
         {d && <Link className="btn" href={`/clinic/${id}/schedule?doctor=${d.id}`}>{t("appointments")}</Link>}
-        <a className="btn ghost" href={`/display/${c.slug}`} target="_blank" rel="noreferrer">{t("displayScreen")}</a>
         <Link className="btn ghost" href={`/clinic/${id}/qr`}>{t("qrPoster")}</Link>
         {owner && <Link className="btn ghost" href={`/clinic/${id}/stats`}>{t("stats")}</Link>}
         <Link className="btn ghost" href={`/clinic/${id}/leave`}>🏖 {t("leaveTitle")}</Link>

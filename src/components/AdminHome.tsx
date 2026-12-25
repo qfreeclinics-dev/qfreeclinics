@@ -7,6 +7,7 @@ import { api, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, MoreButton, Page, useErr, Skeleton } from "./ui";
 import DemoRequests from "./DemoRequests";
+import RefreshSettings from "./RefreshSettings";
 import type { ClinicState, Summary } from "@/lib/plan";
 
 export interface AdminRow {
@@ -96,6 +97,7 @@ export default function AdminHome() {
         ))}
       </Card>
       {data.more && <MoreButton onClick={() => setLimit((n) => n + 30)} label={t("showMore")} />}
+      <RefreshSettings />
     </Page>
   );
 }

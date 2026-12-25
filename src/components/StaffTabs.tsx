@@ -53,7 +53,7 @@ export default function StaffTabs({ id }: { id: string }) {
     role === "owner"
       ? [[base, t("tab_queue"), "q", "queue"], [`${base}/schedule`, t("appointments"), "s", "book"], [`${base}/doctors`, t("doctors"), "d", "doctors"], [`${base}/nurses`, t("nursesTitle"), "n", "nurses"], [`${base}/stats`, t("stats"), "t", "stats"], [`${base}/leave`, t("leaveTab"), "l", "leave"]]
       : role === "doctor"
-        ? [[base, t("tab_queue"), "q", "queue"], [doc ? `${base}/doctors/${doc}` : base, t("tab_mine"), "m", "mine"], [`${base}/leave`, t("leaveTab"), "l", "leave"]]
+        ? [[base, t("tab_queue"), "q", "queue"], [`${base}/schedule`, t("appointments"), "s", "book"], [doc ? `${base}/doctors/${doc}` : base, t("tab_mine"), "m", "mine"], [`${base}/leave`, t("leaveTab"), "l", "leave"]]
         : [[base, t("tab_queue"), "q", "queue"], [`${base}/schedule`, t("appointments"), "s", "book"], [`${base}/leave`, t("leaveTab"), "l", "leave"]];
   const active = (href: string) => (href === base ? path === base : path === href || path.startsWith(href + "/"));
   return (

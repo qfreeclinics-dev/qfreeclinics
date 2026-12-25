@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
+import { duration } from "@/lib/duration";
 import { pollMs } from "@/lib/poll";
 import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
 import { ask } from "./ask";
@@ -24,7 +25,7 @@ export default function TokenPage({ code }: { code: string }) {
   const err = useErr();
   const [ms, setMs] = useState(8000);
   const { data, error, reload } = usePoll<TokenView>(`/api/public/token/${code}`, ms);
-  useEffect(() => setMs(pollMs(data)), [data]);
+  useEffect(() => setMs(Math.max(pollMs(data), (data?.refreshSec ?? 0) * 1000)), [data]);
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [later, setLater] = useState(1);
@@ -117,7 +118,7 @@ export default function TokenPage({ code }: { code: string }) {
   return (
     <Page title={data.clinic.name} back={data.canManage ? "/my" : `/c/${data.clinic.slug}`}>
       {near && (s === "waiting" || s === "serving") && <Card tone="ok"><p className="center"><b>🔔 {near}</b></p></Card>}
-      {brk && s === "waiting" && <Card tone="warn"><p className="center"><b>☎ {brk.active ? t("breakBannerNow", { until: brk.until }) : t("breakBannerLater", { from: brk.from, until: brk.until })}</b></p>{brk.reason && <p className="hint center">{brk.reason}</p>}<p className="hint center">{t("breakDelay", { n: brk.minutes })}</p></Card>}
+      {brk && s === "waiting" && <Card tone="warn"><p className="center"><b>☎ {brk.active ? t("breakBannerNow", { until: brk.until }) : t("breakBannerLater", { from: brk.from, until: brk.until })}</b></p>{brk.reason && <p className="hint center">{brk.reason}</p>}<p className="hint center">{t("breakDelay", { n: duration(brk.minutes) })}</p></Card>}
       <Card tone={s === "serving" ? "ok" : undefined}>
         <p className="center muted">{data.doctor.name}{data.doctor.speciality ? ` · ${data.doctor.speciality}` : ""}</p>
         <p className="center"><b>{dayLabel(data.day)}{data.slotTime ? ` · ${data.slotTime}` : ""}</b></p>
@@ -130,15 +131,15 @@ export default function TokenPage({ code }: { code: string }) {
         {s === "waiting" && data.isToday && (
           <div className="stats">
             <div><b>{data.ahead ?? "–"}</b><span>{t("peopleAhead")}</span></div>
-            <div><b>{data.estWait !== null ? `~${data.estWait}` : "–"}</b><span>{t("minWait")}</span></div>
+            <div><b>{data.estWait !== null ? `~${duration(data.estWait)}` : "–"}</b><span>{t("minWait")}</span></div>
             <div><b>{data.serving ?? "–"}</b><span>{t("nowServing")}</span></div>
           </div>
         )}
         {s === "waiting" && data.isToday && data.etaTime && data.estWait !== null && data.estWait > 0 && (
           <p className="center"><b>🕒 {t("etaAround", { time: data.etaTime })}</b></p>
         )}
-        {s === "waiting" && data.isToday && data.earlyMin > 0 && <p className="center"><b>{t("earlyBy", { n: data.earlyMin, slot: data.slotTime ?? "" })}</b></p>}
-        {s === "waiting" && data.isToday && data.delayMin > 0 && <p className="center late">{t("lateBy", { n: data.delayMin, slot: data.slotTime ?? "" })}</p>}
+        {s === "waiting" && data.isToday && data.earlyMin > 0 && <p className="center"><b>{t("earlyBy", { n: duration(data.earlyMin), slot: data.slotTime ?? "" })}</b></p>}
+        {s === "waiting" && data.isToday && data.delayMin > 0 && <p className="center late">{t("lateBy", { n: duration(data.delayMin), slot: data.slotTime ?? "" })}</p>}
         {s === "waiting" && data.isToday && <p className="hint center">{t(data.avgActual ? "avgReal" : "avgSetting", { n: data.avgMinutes })}</p>}
         {s === "waiting" && <p className="hint">{t("alertHint")}</p>}
         {s === "skipped" && <p className="hint">{t("skippedHint")}</p>}
@@ -170,7 +171,7 @@ export default function TokenPage({ code }: { code: string }) {
               {Array.from({ length: maxLater }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <p><b>{t("laterNew", { n: (data.ahead ?? 0) + later, m: newWait })}</b></p>
+          <p><b>{t("laterNew", { n: (data.ahead ?? 0) + later, m: duration(newWait) })}</b></p>
           <button className="btn full" disabled={busy} onClick={postpone}>{t("laterBtn", { n: later })}</button>
           <p className="hint">{t("laterLeft", { n: data.postponesLeft })}</p>
         </Card>

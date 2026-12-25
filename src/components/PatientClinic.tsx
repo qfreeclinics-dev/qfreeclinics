@@ -8,6 +8,7 @@ import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
 import InstallApp from "./InstallApp";
 import ClinicSkeleton from "./ClinicSkeleton";
 import PoweredBy from "./PoweredBy";
+import { rememberClinic } from "./home";
 import type { ClinicView, DoctorView, Slot } from "@/lib/types";
 
 interface SlotsRes { day: string; kind: string; slots: Slot[]; closed?: boolean; reason?: string | null; queue?: { from: string; ahead: number; eta: string } | null }
@@ -33,7 +34,11 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const { t } = useApp();
   const err = useErr();
   const router = useRouter();
-  const { data, error } = usePoll<ClinicView>(`/api/public/clinic/${slug}`, 20000);
+  const [ms, setMs] = useState(20000);
+  const { data, error } = usePoll<ClinicView>(`/api/public/clinic/${slug}`, ms);
+  useEffect(() => {
+    if (data?.refreshSec) setMs(data.refreshSec * 1000);
+  }, [data?.refreshSec]);
   const [me, setMe] = useState<Me | null>(null);
   const [did, setDid] = useState<number | null>(null);
   const [day, setDay] = useState(todayIST());
@@ -52,6 +57,12 @@ export default function PatientClinic({ slug }: { slug: string }) {
     if (r.data.name) setName((n) => n || (r.data.name as string));
   }, []);
   useEffect(() => { void loadMe(); }, [loadMe]);
+  useEffect(() => rememberClinic(slug), [slug]);
+  // the installed app opens here: staff of this clinic go on to their own screen
+  useEffect(() => {
+    const mine = me?.clinics?.find((c) => c.slug === slug);
+    if (mine && new URLSearchParams(window.location.search).get("home") === "1") router.replace(`/clinic/${mine.id}`);
+  }, [me, slug, router]);
   // the tokens this phone booked at this clinic (a guest has no "my appointments" list)
   useEffect(() => setLast(savedTokens(slug)), [slug]);
 
@@ -137,6 +148,12 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </div>
       </div>
 
+      {(data.specialities?.length ?? 0) > 0 && (
+        <Card title={t("specialitiesTitle")}>
+          <div className="meta">{data.specialities!.map((s) => <span key={s}>{s}</span>)}</div>
+        </Card>
+      )}
+
       {phones.length > 0 && (
         <div className="phones">{phones.map((n) => <a key={n} href={`tel:${n}`}><span aria-hidden="true">📞</span>{n.replace(/^([6-9]\d{4})(\d{5})$/, "$1 $2")}</a>)}</div>
       )}
@@ -156,7 +173,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </Card>
       )}
 
-      <InstallApp slug={slug} logoVersion={data.logoVersion} name={data.name} />
+      <InstallApp slug={slug} logoVersion={data.logoVersion} name={data.appName || data.name} />
 
       <ol className="cp-steps">
         <li><b>1</b>{t("cp_step1")}</li>

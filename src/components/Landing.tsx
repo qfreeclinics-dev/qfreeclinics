@@ -6,7 +6,7 @@ import BrandLogo from "./BrandLogo";
 import DemoForm from "./DemoForm";
 
 const PATIENT = ["📅", "⏱️", "🔔", "👨‍👩‍👧", "↩️", "💬"];
-const CLINIC = ["🎫", "📋", "📺", "🔳", "🗓️", "☕", "🏖️", "📊"];
+const CLINIC = ["🎫", "📋", "🔳", "🗓️", "☕", "🏖️", "📊"];
 const ROLES = ["owner", "doctor", "nurse", "patient"];
 const STEPS = [1, 2, 3, 4];
 const FAQ = [1, 2, 3, 4, 5, 6];

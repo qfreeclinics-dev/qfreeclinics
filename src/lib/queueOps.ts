@@ -12,6 +12,8 @@ import { bookingWindow, STAFF_BOOK_DAYS } from "./leave.ts";
 import { aheadOf, avgServiceMinutes, LEVELS, pickAlerts, servingToken, waitingOrder, type Level } from "./queue.ts";
 import { pushConfigured, sendPush } from "./push.ts";
 import { isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
+import { extraCount, extraWindows } from "./extra.ts";
+import { doctorExtra } from "./extrasOps.ts";
 import { sendSms, smsConfigured } from "./sms.ts";
 import { smsText, type AlertKind } from "./texts.ts";
 import { addDays, dmy, todayIST } from "./time.ts";
@@ -116,6 +118,7 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
   // Every token and booking passes here. On hold, or without a demo / subscription, none is given. Dates are checked in the database.
   const state = clinicState(c, input.day);
   if (state === "hold" || state === "pending" || state === "deleted" || state === "nosub") return { ok: false, error: "NOT_ACTIVE" };
+  let force = Boolean(input.force);
   const call = (mobile: string | null = input.mobile) =>
     rpc<RpcResult<"token">>("issue_token", {
       p_clinic: c.id,
@@ -127,7 +130,7 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
       p_ip: input.ipHash,
       p_code: newTokenCode(),
       p_slot: input.slotAt,
-      ...(input.force ? { p_force: true } : {}),
+      ...(force ? { p_force: true } : {}),
     });
   let r: RpcResult<"token">;
   try {
@@ -136,6 +139,14 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
     // The random link code collided with an existing one (practically never). Try once more with a new code.
     if (e instanceof DbError && (e.status === 409 || e.body.includes("23505"))) r = await call();
     else throw e;
+  }
+  // The daily limit grows by the extra tokens the clinic added for that day.
+  if (!r.ok && r.error === "FULL") {
+    const extra = extraCount(await doctorExtra(c.id, d.id), input.day);
+    if (extra && (await tokensOfDoctorDay(d.id, input.day)).filter((t) => t.status !== "cancelled").length < d.max_per_day + extra) {
+      force = true;
+      r = await call();
+    }
   }
   // The database refuses a second token on one number. A family member (another name) is still let in: the token is
   // issued without the number, which is then written onto it.
@@ -189,7 +200,7 @@ export async function bookSlot(
   const [hours, days, booked] = await Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day), bookedSlots(d.id, day, day)]);
   // A nurse may still book the slot that is running right now; a patient needs 5 minutes of notice.
   const lead = input.source === "nurse" ? -(d.consult_minutes - 1) : 5;
-  const slots = slotsFor(day, d.consult_minutes, windowsFor(day, hours, days), booked.map((b) => b.slot_at), Date.now(), lead);
+  const slots = slotsFor(day, d.consult_minutes, [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(d.clinic_id, d.id), day)], booked.map((b) => b.slot_at), Date.now(), lead);
   if (!isFreeSlot(slots, input.slotAt)) return { ok: false, error: "SLOT_UNAVAILABLE" };
   return issueToken(c, d, { name: input.name, mobile: input.mobile, source: input.source, ipHash: input.ipHash, day, slotAt: new Date(input.slotAt).toISOString() });
 }
@@ -200,7 +211,7 @@ async function nextSlot(d: DoctorRow, day: string, leadMin: number, tokens: Toke
   const now = Date.now();
   const brk = d.break_from && d.break_until ? { from: new Date(d.break_from).getTime(), until: new Date(d.break_until).getTime() } : null;
   return planJoin({
-    day, windows: windowsFor(day, hours, days), consult: d.consult_minutes, bookedAt: booked.map((b) => b.slot_at),
+    day, windows: [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(d.clinic_id, d.id), day)], consult: d.consult_minutes, bookedAt: booked.map((b) => b.slot_at),
     waitingTs: waitingOrder(tokens).map((t) => t.queue_ts), serving: servingToken(tokens) !== null,
     avg: avgServiceMinutes(tokens, d.consult_minutes), brk, breakMinutes: breakMinutesLeft(d, now), nowMs: now, leadMin,
   });
@@ -212,7 +223,7 @@ export async function queueOffer(c: ClinicRow, d: DoctorRow): Promise<JoinPlan |
   if (!d.active || d.queue_state !== "open" || !isLive(c, day)) return null;
   if ((await closedDaysOf(c.id, day, day)).length) return null;
   const tokens = await tokensOfDoctorDay(d.id, day);
-  if (tokens.filter((t) => t.status !== "cancelled").length >= d.max_per_day) return null;
+  if (tokens.filter((t) => t.status !== "cancelled").length >= d.max_per_day + extraCount(await doctorExtra(c.id, d.id), day)) return null;
   return nextSlot(d, day, 5, tokens);
 }
 

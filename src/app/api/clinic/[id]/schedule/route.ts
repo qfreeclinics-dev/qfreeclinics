@@ -1,5 +1,7 @@
 import { clinicAccess, pickDoctor } from "@/lib/access";
 import { closedDaysOf, daysOfDoctor, hoursOfDoctor, tokensOfDoctorDay } from "@/lib/db";
+import { extraWindows } from "@/lib/extra";
+import { doctorExtra } from "@/lib/extrasOps";
 import { fail, json } from "@/lib/http";
 import { STAFF_BOOK_DAYS } from "@/lib/leave";
 import { dayKind, istParts, slotsFor, windowsFor } from "@/lib/slots";
@@ -20,7 +22,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const [hours, days, tokens] = await Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day), tokensOfDoctorDay(d.id, day)]);
   const live = tokens.filter((t) => t.status !== "cancelled");
   const booked = live.filter((t) => t.slot_at);
-  const slots = slotsFor(day, d.consult_minutes, windowsFor(day, hours, days), booked.map((t) => t.slot_at as string), Date.now(), -(d.consult_minutes - 1));
+  const slots = slotsFor(day, d.consult_minutes, [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(a.clinic.id, d.id), day)], booked.map((t) => t.slot_at as string), Date.now(), -(d.consult_minutes - 1));
   const holder = (at: string) => booked.find((t) => new Date(t.slot_at as string).getTime() === new Date(at).getTime());
   return json({
     day,

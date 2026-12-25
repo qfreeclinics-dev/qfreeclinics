@@ -140,6 +140,10 @@ export interface DoctorView {
 }
 
 export interface ClinicView {
+  appName?: string;
+  specialities?: string[];
+  /** seconds between refreshes, set by the super admin */
+  refreshSec?: number;
   slug: string;
   name: string;
   address: string | null;
@@ -160,6 +164,8 @@ export interface ClinicView {
 }
 
 export interface TokenView {
+  /** seconds between refreshes, set by the super admin */
+  refreshSec?: number;
   cancelReason: string | null;
   clinic: { slug: string; name: string; phone: string | null };
   doctor: { id: number; name: string; speciality: string | null };
@@ -206,6 +212,10 @@ export interface StaffTokenView {
 }
 
 export interface StaffView {
+  extras?: { appName: string; specialities: string };
+  slotsLeft?: number | null;
+  /** seconds between refreshes, set by the super admin */
+  refreshSec?: number;
   clinic: ClinicRow & { link: string };
   role: "owner" | "nurse" | "doctor" | "super";
   doctors: { id: number; name: string; active: boolean; state: QueueState }[];

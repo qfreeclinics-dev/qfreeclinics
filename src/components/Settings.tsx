@@ -36,7 +36,7 @@ export default function Settings({ id }: { id: string }) {
       if (!r.ok) return setMsg(err(r.error));
       const c = r.data.clinic;
       setView(r.data);
-      setF({ name: c.name, address: c.address ?? "", district: c.district ?? "", pincode: c.pincode ?? "", state: c.state ?? "", phone: c.phone ?? "", phone2: c.phone2 ?? "", landline: c.landline ?? "", landline2: c.landline2 ?? "", hours_text: c.hours_text ?? "" });
+      setF({ name: c.name, address: c.address ?? "", district: c.district ?? "", pincode: c.pincode ?? "", state: c.state ?? "", phone: c.phone ?? "", phone2: c.phone2 ?? "", landline: c.landline ?? "", landline2: c.landline2 ?? "", hours_text: c.hours_text ?? "", app_name: r.data.extras?.appName ?? "", specialities: r.data.extras?.specialities ?? "" });
       setPatientLogin(c.patient_login);
       setAdvance(String(c.advance_days ?? 14));
     })();
@@ -85,6 +85,9 @@ export default function Settings({ id }: { id: string }) {
           </label>
           <label>{t("f_district")}<input value={f.district ?? ""} onChange={set("district")} maxLength={40} /></label>
           <label>{t("f_pincode")}<input inputMode="numeric" value={f.pincode ?? ""} onChange={set("pincode")} pattern="[1-9][0-9]{5}" maxLength={6} /></label>
+          <label>{t("f_app_name")}<input value={f.app_name ?? ""} onChange={set("app_name")} maxLength={30} placeholder={f.name} /></label>
+          <p className="hint">{t("appNameHint")}</p>
+          <label>{t("f_specialities")}<textarea rows={2} value={f.specialities ?? ""} onChange={set("specialities")} maxLength={300} placeholder={t("specialitiesPh")} /></label>
           <ContactFields f={f} set={set} />
           <label>{t("f_hours_text")}<input value={f.hours_text ?? ""} onChange={set("hours_text")} maxLength={80} /></label>
           <label>{t("advanceDaysLabel")}<input inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>

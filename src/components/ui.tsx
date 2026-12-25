@@ -10,7 +10,7 @@ export function Bar({ title, back, right }: { title: string; back?: string; righ
     <header className="bar">
       {back ? (
         <Link className="ib" href={back} aria-label={t("back")}>
-          ←
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
         </Link>
       ) : (
         <img className="logo" src="/brand/icon.svg" alt="" />

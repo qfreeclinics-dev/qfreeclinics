@@ -1,4 +1,5 @@
 // Tiny Supabase REST client (no SDK). Server side only: it uses the secret / service role key.
+import type { QTok } from "./queue.ts";
 import { joinPincode, splitPincode } from "./pincode.ts";
 import type { PaymentRow } from "./billing.ts";
 import type { LeaveRow, LeaveStatus } from "./leave.ts";
@@ -328,10 +329,10 @@ export async function tokensOfDoctorDay(doctorId: number, day: string): Promise<
   return (await res.json()) as TokenRow[];
 }
 
-/** Tokens of a whole clinic for one day (all doctors). */
-export async function tokensOfClinicDay(clinicId: number, day: string): Promise<TokenRow[]> {
-  const res = await rest(`tokens?clinic_id=eq.${clinicId}&day=eq.${day}&select=${await tokenCols()}&order=number.asc&limit=5000`);
-  return (await res.json()) as TokenRow[];
+/** Today's line of a whole clinic (all doctors), only what the public clinic page counts. No patient details. */
+export async function tokensOfClinicDay(clinicId: number, day: string): Promise<(QTok & { doctor_id: number })[]> {
+  // paged, because the database gives at most 1000 rows at a time
+  return pagedAll<QTok & { doctor_id: number }>(`tokens?clinic_id=eq.${clinicId}&day=eq.${day}&select=id,doctor_id,number,status,queue_ts,called_at,finished_at&order=id.asc`);
 }
 
 /** Tokens of a clinic over a range of days (for the owner's stats). Only the columns the stats need. */
@@ -629,4 +630,14 @@ export async function addDemoRequest(mobile: string): Promise<void> {
 
 export async function closeDemoRequest(id: number): Promise<void> {
   await rest(`notifications?id=eq.${id}&mobile=eq.${DEMO_BOX}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ read_at: new Date().toISOString() }) });
+}
+
+// App-wide settings live in the users table under a name that no mobile number can be, so no new table is needed.
+export async function readSetting(key: string): Promise<string | null> {
+  const res = await rest(`users?mobile=eq.setting:${key}&select=name&limit=1`);
+  return ((await res.json()) as { name: string | null }[])[0]?.name ?? null;
+}
+
+export async function writeSetting(key: string, value: string): Promise<void> {
+  await rest("users?on_conflict=mobile", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ mobile: `setting:${key}`, name: value }) });
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
+import { logoutHome } from "./home";
 import { Card, Page, Skeleton } from "./ui";
 
 interface Me {
@@ -33,8 +34,7 @@ export default function ClinicHome() {
   }, [router]);
 
   async function logout() {
-    await api("/api/auth/logout", "POST");
-    router.replace("/");
+    router.replace(await logoutHome());
   }
 
   if (!me) return <Page title={t("myClinics")}><Skeleton /></Page>;
@@ -52,7 +52,7 @@ export default function ClinicHome() {
           </Link>
           <div className="clinicacts">
             <Link className="btn sm" href={`/clinic/${c.id}`}>{t("tab_queue")}</Link>
-            {c.role !== "doctor" && <Link className="btn sm ghost" href={`/clinic/${c.id}/schedule`}>{t("appointments")}</Link>}
+            <Link className="btn sm ghost" href={`/clinic/${c.id}/schedule`}>{t("appointments")}</Link>
             <Link className="btn sm ghost" href={`/clinic/${c.id}/leave`}>{t("leaveTab")}</Link>
           </div>
         </Card>

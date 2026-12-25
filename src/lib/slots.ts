@@ -15,6 +15,8 @@ export const slotIso = (day: string, minutes: number): string => `${day}T${fmt(m
 export interface Window {
   start: number;
   end: number;
+  /** Minutes between slots, when not the doctor's usual time per patient. */
+  step?: number;
 }
 
 export type DayKind = "leave" | "custom" | "weekly" | "off";
@@ -45,7 +47,8 @@ export function slotsFor(day: string, consult: number, windows: Window[], booked
   const taken = new Set(bookedAt.map((x) => new Date(x).getTime()));
   const out: Slot[] = [];
   for (const w of windows) {
-    for (let m = w.start; m + consult <= w.end; m += consult) {
+    const step = w.step ?? consult;
+    for (let m = w.start; m + step <= w.end; m += step) {
       const at = slotIso(day, m);
       const ms = new Date(at).getTime();
       if (out.some((s) => s.at === at)) continue; // overlapping windows

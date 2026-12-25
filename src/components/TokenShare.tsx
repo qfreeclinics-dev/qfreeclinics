@@ -6,7 +6,8 @@ export interface Issued { number: number; name: string; mobile: string | null; l
 /** A token just given at the desk: send it to the patient on WhatsApp, or call them. The link shows the live queue. */
 export default function TokenShare({ clinic, token }: { clinic: string; token: Issued }) {
   const { t } = useApp();
-  const text = t("waToken", { clinic, n: token.number, name: token.name, doctor: token.doctor, url: token.link }) + (token.slotTime ? "\n" + t("waTokenTime", { time: token.slotTime }) : "");
+  const time = token.slotTime ? "\n" + t("waTokenTime", { time: token.slotTime }) : "";
+  const text = t("waToken", { clinic, n: token.number, name: token.name, doctor: token.doctor, url: token.link, time });
   return (
     <div className="issued">
       <div className="bignum">{token.number}</div>
