@@ -18,7 +18,7 @@ async function alertStaff(c: ClinicRow, d: DoctorRow, t: TokenRow, by: string | 
   }
 }
 
-/** Runs after the reply is sent; a problem here never affects the booking. `by` is who made it: they are not told. */
+/** Runs after the reply is sent; a problem here never affects the booking. `by` = the logged-in number that booked, null for a guest. */
 export function scheduleStaffAlert(c: ClinicRow, d: DoctorRow, t: TokenRow, by: string | null = null): void {
   if (!pushConfigured()) return;
   after(() => alertStaff(c, d, t, by).catch((e) => console.error("staff alert failed", e)));

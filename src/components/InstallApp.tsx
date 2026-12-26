@@ -32,7 +32,7 @@ export default function InstallApp({ slug, logoVersion, name }: { slug: string; 
     setHead('meta[name="apple-mobile-web-app-title"]', tag("apple-mobile-web-app-title"), "content", name);
     setHead('meta[name="mobile-web-app-capable"]', tag("mobile-web-app-capable"), "content", "yes");
     setHead('meta[name="apple-mobile-web-app-capable"]', tag("apple-mobile-web-app-capable"), "content", "yes");
-    if (logoVersion > 0) setHead('link[rel="apple-touch-icon"]', tag("", "apple-touch-icon"), "href", `/api/public/clinic/${slug}/logo?v=${logoVersion}`);
+    if (logoVersion > 0) setHead('link[rel="apple-touch-icon"]', tag("", "apple-touch-icon"), "href", `/api/public/clinic/${slug}/icon?v=${logoVersion}&s=180`);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
     // our own Android app (see shareQr.ts) is already an app

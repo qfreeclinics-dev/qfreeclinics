@@ -11,15 +11,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!a.ok) return a.res;
   const body = await readJson(req);
   if (!body) return fail("INVALID_JSON", 400);
-  const p = parseClinic({ ...body, max_doctors: undefined, max_nurses: undefined }, true);
+  // limits, patient login and the app name belong to the super admin: they are ignored here
+  const p = parseClinic({ ...body, max_doctors: undefined, max_nurses: undefined, patient_login: undefined }, true);
   if ("error" in p) return fail(p.error, 400, { field: p.field });
   if (!Object.keys(p.value).length) return fail("INVALID_INPUT", 400);
   await updateClinic(a.clinic.id, p.value);
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : undefined);
-  const appName = text(body.app_name, 30);
   const specialities = text(body.specialities, 300);
-  if (appName !== undefined || specialities !== undefined) {
-    await changeExtras(a.clinic.id, (x) => ({ ...x, appName: appName ?? x.appName, specialities: specialities ?? x.specialities }));
-  }
+  if (specialities !== undefined) await changeExtras(a.clinic.id, (x) => ({ ...x, specialities }));
   return json({ ok: true });
 }

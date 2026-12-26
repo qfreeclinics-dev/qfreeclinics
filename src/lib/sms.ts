@@ -8,7 +8,7 @@
 // Alerts by SMS: only "booked" and "near", through Fast2SMS's DLT route. Set SMS_SENDER_ID, SMS_TEMPLATE_BOOKED and
 // SMS_TEMPLATE_NEAR (the Message IDs of the DLT-approved templates, wording as in lib/texts.ts) together with SMS_API_KEY.
 
-export type SmsKind = "otp" | "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder";
+export type SmsKind = "otp" | "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder" | "cancelled";
 
 export interface SmsJob {
   mobile: string;

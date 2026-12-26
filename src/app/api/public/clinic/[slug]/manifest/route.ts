@@ -11,11 +11,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
   const c = await getClinicBySlug(slug);
   if (!c || c.status === "pending") return fail("NOT_FOUND", 404);
   const icons: { src: string; sizes: string; type: string; purpose?: string }[] = [];
-  // The clinic logo is the app icon. Its real image type is read from the stored file, so the manifest never lies about it.
+  // The clinic logo is the only icon when there is one: with our own icons listed too, phones may pick those instead.
   const img = c.logo_version > 0 ? decodeLogo(await getLogo(c.id)) : null;
-  if (img) icons.push({ src: `/api/public/clinic/${slug}/logo?v=${c.logo_version}`, sizes: "512x512 192x192", type: img.mime });
-  icons.push({ src: "/brand/icon.svg", sizes: "any", type: "image/svg+xml" });
-  icons.push({ src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" });
+  if (img) {
+    const type = img.mime === "image/webp" ? img.mime : "image/png";
+    for (const s of [192, 512]) icons.push({ src: `/api/public/clinic/${slug}/icon?v=${c.logo_version}&s=${s}`, sizes: `${s}x${s}`, type });
+  } else {
+    icons.push({ src: "/brand/icon.svg", sizes: "any", type: "image/svg+xml" });
+    icons.push({ src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" });
+  }
   const appName = (await clinicExtras(c.id)).appName || c.name;
   const manifest = {
     name: appName,

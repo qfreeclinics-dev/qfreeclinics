@@ -32,11 +32,12 @@ export default function AdminClinic({ id }: { id: string }) {
   const [f, setF] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<"demo" | "paid">("paid");
   const [owner, setOwner] = useState("");
+  const [patientLogin, setPatientLogin] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const r = await api<{ clinic: Full; today: string }>(`/api/admin/clinics/${id}`);
+    const r = await api<{ clinic: Full; today: string; appName: string }>(`/api/admin/clinics/${id}`);
     if (r.error === "LOGIN_REQUIRED") return router.replace(`/login?next=/admin/clinic/${id}`);
     if (!r.ok) return setMsg(err(r.error));
     const x = r.data.clinic;
@@ -44,7 +45,8 @@ export default function AdminClinic({ id }: { id: string }) {
     setToday(r.data.today);
     setPlan(x.plan);
     setOwner(x.owner_mobile);
-    setF({ name: x.name, address: x.address ?? "", district: x.district ?? "", pincode: x.pincode ?? "", state: x.stateName ?? "", phone: x.phone ?? "", phone2: x.phone2 ?? "", landline: x.landline ?? "", landline2: x.landline2 ?? "", from: x.valid_from ?? "", till: x.valid_till ?? "", md: String(x.max_doctors), mn: String(x.max_nurses) });
+    setPatientLogin(x.patient_login);
+    setF({ name: x.name, address: x.address ?? "", district: x.district ?? "", pincode: x.pincode ?? "", state: x.stateName ?? "", phone: x.phone ?? "", phone2: x.phone2 ?? "", landline: x.landline ?? "", landline2: x.landline2 ?? "", from: x.valid_from ?? "", till: x.valid_till ?? "", md: String(x.max_doctors), mn: String(x.max_nurses), app_name: r.data.appName });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, router]);
   useEffect(() => { void load(); }, [load]);
@@ -118,6 +120,16 @@ export default function AdminClinic({ id }: { id: string }) {
               <label>{t("maxNurses")}<input inputMode="numeric" value={f.mn ?? ""} onChange={set("mn")} /></label>
             </div>
             <button className="btn full" onClick={() => post({ max_doctors: Number(f.md), max_nurses: Number(f.mn) }, t("saved"))}>{t("saveLimits")}</button>
+          </Card>
+
+          <Card title={t("appAndBooking")}>
+            <label>{t("f_app_name")}<input value={f.app_name ?? ""} onChange={set("app_name")} maxLength={30} placeholder={c.name} /></label>
+            <p className="hint">{t("appNameHint")}</p>
+            <label className="check">
+              <input type="checkbox" checked={patientLogin} onChange={(e) => setPatientLogin(e.target.checked)} />
+              <span>{t("patientLoginOn")}<br /><small className="hint">{t("patientLoginHint")}</small></span>
+            </label>
+            <button className="btn full" onClick={() => post({ app_name: f.app_name ?? "", patient_login: patientLogin }, t("saved"))}>{t("save")}</button>
           </Card>
 
           <Card title={t("clinicDetails")}>

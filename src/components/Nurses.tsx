@@ -28,6 +28,8 @@ export default function Nurses({ id }: { id: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [gender, setGender] = useState("");
   const [editGender, setEditGender] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
 
   async function loadStaff() {
     const r = await api<{ staff: Staff[]; maxNurses: number; doctors: Doc[]; uncovered: Doc[] }>(`/api/clinic/${id}/staff`);
@@ -68,17 +70,37 @@ export default function Nurses({ id }: { id: string }) {
 
   async function saveAssign(mobile: string) {
     if (!allDocs && pick.length === 0) return setMsg(t("pickDoctorFirst"));
-    const r = await api(`/api/clinic/${id}/staff`, "PATCH", { mobile, gender: editGender, doctorIds: allDocs ? null : pick });
+    const r = await api(`/api/clinic/${id}/staff`, "PATCH", { mobile, doctorIds: allDocs ? null : pick });
     if (!r.ok) return setMsg(err(r.error));
     setEditing(null);
     void loadStaff();
   }
 
   function startEdit(n: Staff) {
+    setRenaming(null);
     setEditing(n.mobile);
     setAllDocs(!n.doctor_ids);
     setPick(n.doctor_ids ?? []);
+  }
+
+  function startRename(n: Staff) {
+    // the assign boxes are shared with the add form, so put them back to "all doctors"
+    setEditing(null);
+    setAllDocs(true);
+    setPick([]);
+    setMsg(null);
+    setRenaming(n.mobile);
+    setEditName(n.name ?? "");
     setEditGender(n.gender ?? "");
+  }
+
+  async function saveDetails(e: FormEvent, mobile: string) {
+    e.preventDefault();
+    setMsg(null);
+    const r = await api(`/api/clinic/${id}/staff`, "PATCH", { mobile, name: editName, gender: editGender });
+    if (!r.ok) return setMsg(err(r.error));
+    setRenaming(null);
+    void loadStaff();
   }
 
   const toggle = (did: number) => setPick((p) => (p.includes(did) ? p.filter((x) => x !== did) : [...p, did]));
@@ -110,7 +132,6 @@ export default function Nurses({ id }: { id: string }) {
                 <small>{s.doctor_ids ? docs.filter((d) => s.doctor_ids?.includes(d.id)).map((d) => d.name).join(", ") || "-" : t("allDoctors")}</small>
                 {editing === s.mobile && (
                   <>
-                    <GenderSelect value={editGender} onChange={setEditGender} />
                     {assignBox}
                     <div className="two">
                       <button className="btn sm" onClick={() => saveAssign(s.mobile)}>{t("save")}</button>
@@ -118,8 +139,20 @@ export default function Nurses({ id }: { id: string }) {
                     </div>
                   </>
                 )}
+                {renaming === s.mobile && (
+                  <form onSubmit={(e) => saveDetails(e, s.mobile)}>
+                    <label>{t("name")}<input value={editName} onChange={(e) => setEditName(e.target.value)} minLength={2} maxLength={40} /></label>
+                    <GenderSelect value={editGender} onChange={setEditGender} />
+                    <Msg text={msg} />
+                    <div className="two">
+                      <button className="btn sm">{t("save")}</button>
+                      <button type="button" className="btn sm ghost" onClick={() => setRenaming(null)}>{t("cancel")}</button>
+                    </div>
+                  </form>
+                )}
               </div>
               {!s.active && <span className="pill suspended">{t("inactive")}</span>}
+              {renaming !== s.mobile && <button className="btn sm ghost" onClick={() => startRename(s)} aria-label={t("edit")} title={t("edit")}>✎</button>}
               {editing !== s.mobile && <button className="btn sm ghost" onClick={() => startEdit(s)}>{t("assign")}</button>}
               <button className="btn sm ghost" onClick={() => removeNurse(s.mobile)}>✕</button>
             </li>

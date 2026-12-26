@@ -1,5 +1,5 @@
 import { clinicAccess } from "@/lib/access";
-import { setStaffGender, addStaff, doctorsOfClinic, enforceLimits, removeStaff, setNurseDoctors, staffOfClinic, upsertUser } from "@/lib/db";
+import { setStaffGender, addStaff, doctorsOfClinic, enforceLimits, removeStaff, setNurseDoctors, setStaffName, staffOfClinic, upsertUser } from "@/lib/db";
 import { fail, json, readJson } from "@/lib/http";
 import { uncoveredDoctors } from "@/lib/queue";
 import { cleanMobile, cleanName } from "@/lib/validate";
@@ -52,7 +52,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   return json({ ok: true });
 }
 
-/** Changes which doctors a nurse handles. */
+/** Changes a nurse's name and gender, or which doctors they handle. Only the fields that are sent change. */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const a = await clinicAccess(req, id, true);
@@ -62,9 +62,16 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!mobile) return fail("INVALID_MOBILE", 400);
   const nurse = (await staffOfClinic(a.clinic.id)).find((s) => s.mobile === mobile && s.role === "nurse");
   if (!nurse) return fail("NOT_FOUND", 404);
-  const di = await parseDoctorIds(a.clinic.id, body?.doctorIds);
-  if (!di.ok) return fail("INVALID_INPUT", 400);
-  await setNurseDoctors(a.clinic.id, mobile, di.ids);
+  if (body && "doctorIds" in body) {
+    const di = await parseDoctorIds(a.clinic.id, body.doctorIds);
+    if (!di.ok) return fail("INVALID_INPUT", 400);
+    await setNurseDoctors(a.clinic.id, mobile, di.ids);
+  }
+  if (body && "name" in body) {
+    const name = body.name ? cleanName(body.name) : null;
+    if (body.name && !name) return fail("INVALID_NAME", 400);
+    await setStaffName(a.clinic.id, mobile, name);
+  }
   const g = gender(body?.gender);
   if (g) await setStaffGender(a.clinic.id, mobile, g);
   return json({ ok: true });

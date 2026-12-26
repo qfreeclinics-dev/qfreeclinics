@@ -307,8 +307,10 @@
   "ownerMobile": "Owner mobile number",
   "pushAsk": "Allow notifications on this phone to get alerts before your turn.",
   "pushEnable": "Turn on notifications",
-  "staffAlertsAsk": "Get an alert on this phone for every new patient booking.",
+  "staffAlertsAsk": "Get alerts on this phone for new patient bookings and leave updates.",
   "staffAlertsOn": "New booking alerts are on.",
+  "staffAlertsOff": "New booking alerts are off. Leave updates still come.",
+  "staffAlertsTurnOn": "Turn on booking alerts",
   "staffAlertsTurnOff": "Turn off booking alerts",
   "pushTitle": "Do not miss your turn",
   "pushWhy1": "We tell you when 5, 3 and 1 patient is ahead of you.",
@@ -415,6 +417,7 @@
   "lp_a3": "Only your name, mobile number and appointment details. No medical records.",
   "allDoctors": "All doctors",
   "assign": "Assign",
+  "edit": "Edit",
   "pickDoctorFirst": "Pick at least one doctor, or choose All doctors.",
   "noNurseFor": "No nurse handles: {names}. Add a nurse for them, or set a nurse to All doctors.",
   "cancel": "Cancel",
@@ -709,6 +712,7 @@
   "tvOpen": "Open TV screen",
   "tvOff": "The TV screen is not enabled for this clinic.",
   "loginToBookHint": "Enter your mobile number and the OTP. Your selected time stays here.",
+  "appAndBooking": "App and patient booking",
   "patientLoginOn": "Patients must log in to book",
-  "patientLoginHint": "Off = patients can also book as a guest with a name and mobile number."
+  "patientLoginHint": "Off = patients can also book as a guest with a name and mobile number. Guests get no app notifications, only SMS, which costs money: include it in the subscription amount."
 }

@@ -5,39 +5,49 @@ import { useApp } from "./AppProvider";
 import { Card } from "./ui";
 import { enablePush, pushActive } from "./pushClient";
 
-/** "New booking" alerts of a doctor or nurse: on or off. Renders nothing for the owner. */
+/**
+ * Alerts of an owner, doctor or nurse. First the phone has to allow notifications (leave messages come through that),
+ * then the "new booking" ones can be switched off and on. Renders nothing for the super admin.
+ */
 export default function StaffAlerts({ clinicId }: { clinicId: string | number }) {
   const { t } = useApp();
-  const [state, setState] = useState<"hidden" | "on" | "off">("hidden");
+  const [phone, setPhone] = useState<boolean | null>(null); // null = not known yet, or nothing to show
+  const [bookings, setBookings] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const url = `/api/clinic/${clinicId}/alerts`;
 
   useEffect(() => {
     void (async () => {
       const r = await api<{ applicable: boolean; on: boolean }>(url);
-      // "on" also needs this phone to have allowed notifications
-      if (r.ok && r.data.applicable) setState(r.data.on && (await pushActive()) ? "on" : "off");
+      if (!r.ok || !r.data.applicable) return;
+      setBookings(r.data.on);
+      setPhone(await pushActive());
     })();
   }, [url]);
 
+  async function allow() {
+    setMsg(null);
+    const p = await enablePush();
+    if (p === "ok") setPhone(true);
+    else setMsg(t("push_" + p));
+  }
+
   async function turn(on: boolean) {
     setMsg(null);
-    if (on) {
-      const p = await enablePush();
-      if (p !== "ok") return setMsg(t("push_" + p));
-    }
     const r = await api(url, "POST", { on });
-    if (r.ok) setState(on ? "on" : "off");
+    if (r.ok) setBookings(on);
     else setMsg(t("push_error"));
   }
 
-  if (state === "hidden") return null;
+  if (phone === null) return null;
   return (
-    <Card tone={state === "off" ? "info" : undefined}>
-      <p>🔔 {t(state === "on" ? "staffAlertsOn" : "staffAlertsAsk")}</p>
-      <button type="button" className={state === "on" ? "btn sm ghost" : "btn full"} onClick={() => turn(state !== "on")}>
-        {t(state === "on" ? "staffAlertsTurnOff" : "pushEnable")}
-      </button>
+    <Card tone={phone ? undefined : "info"}>
+      <p>🔔 {t(!phone ? "staffAlertsAsk" : bookings ? "staffAlertsOn" : "staffAlertsOff")}</p>
+      {!phone ? (
+        <button type="button" className="btn full" onClick={allow}>{t("pushEnable")}</button>
+      ) : (
+        <button type="button" className="btn sm ghost" onClick={() => turn(!bookings)}>{t(bookings ? "staffAlertsTurnOff" : "staffAlertsTurnOn")}</button>
+      )}
       {msg && <p className="err">{msg}</p>}
     </Card>
   );

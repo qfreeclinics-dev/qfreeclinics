@@ -23,7 +23,6 @@ export default function Settings({ id }: { id: string }) {
   const router = useRouter();
   const [view, setView] = useState<StaffView | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
-  const [patientLogin, setPatientLogin] = useState(true);
   const [advance, setAdvance] = useState("14");
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -36,8 +35,7 @@ export default function Settings({ id }: { id: string }) {
       if (!r.ok) return setMsg(err(r.error));
       const c = r.data.clinic;
       setView(r.data);
-      setF({ name: c.name, address: c.address ?? "", district: c.district ?? "", pincode: c.pincode ?? "", state: c.state ?? "", phone: c.phone ?? "", phone2: c.phone2 ?? "", landline: c.landline ?? "", landline2: c.landline2 ?? "", hours_text: c.hours_text ?? "", app_name: r.data.extras?.appName ?? "", specialities: r.data.extras?.specialities ?? "" });
-      setPatientLogin(c.patient_login);
+      setF({ name: c.name, address: c.address ?? "", district: c.district ?? "", pincode: c.pincode ?? "", state: c.state ?? "", phone: c.phone ?? "", phone2: c.phone2 ?? "", landline: c.landline ?? "", landline2: c.landline2 ?? "", hours_text: c.hours_text ?? "", specialities: r.data.extras?.specialities ?? "" });
       setAdvance(String(c.advance_days ?? 14));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,7 +48,7 @@ export default function Settings({ id }: { id: string }) {
     setBusy(true);
     setMsg(null);
     setSaved(false);
-    const r = await api<{ field?: string }>(`/api/clinic/${id}/settings`, "POST", { ...f, state: f.state || undefined, patient_login: patientLogin, advance_days: Number(advance) });
+    const r = await api<{ field?: string }>(`/api/clinic/${id}/settings`, "POST", { ...f, state: f.state || undefined, advance_days: Number(advance) });
     setBusy(false);
     if (r.ok) setSaved(true);
     else setMsg((err(r.error) ?? "") + (r.data.field ? ` (${t("f_" + r.data.field)})` : ""));
@@ -85,17 +83,11 @@ export default function Settings({ id }: { id: string }) {
           </label>
           <label>{t("f_district")}<input value={f.district ?? ""} onChange={set("district")} maxLength={40} /></label>
           <label>{t("f_pincode")}<input inputMode="numeric" value={f.pincode ?? ""} onChange={set("pincode")} pattern="[1-9][0-9]{5}" maxLength={6} /></label>
-          <label>{t("f_app_name")}<input value={f.app_name ?? ""} onChange={set("app_name")} maxLength={30} placeholder={f.name} /></label>
-          <p className="hint">{t("appNameHint")}</p>
           <label>{t("f_specialities")}<textarea rows={2} value={f.specialities ?? ""} onChange={set("specialities")} maxLength={300} placeholder={t("specialitiesPh")} /></label>
           <ContactFields f={f} set={set} />
           <label>{t("f_hours_text")}<input value={f.hours_text ?? ""} onChange={set("hours_text")} maxLength={80} /></label>
           <label>{t("advanceDaysLabel")}<input inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
           <p className="hint">{t("advanceDaysHint")}</p>
-          <label className="check">
-            <input type="checkbox" checked={patientLogin} onChange={(e) => setPatientLogin(e.target.checked)} />
-            <span>{t("patientLoginOn")}<br /><small className="hint">{t("patientLoginHint")}</small></span>
-          </label>
           <Msg text={msg} />
           <Msg text={saved ? t("saved") : null} ok />
           <button className="btn full" disabled={busy}>{t("save")}</button>

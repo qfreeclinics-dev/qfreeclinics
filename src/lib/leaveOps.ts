@@ -19,7 +19,7 @@ export async function tell(mobile: string, title: string, body: string, url: str
   }
   if (!pushConfigured()) return;
   for (const s of await subsOfMobile(mobile)) {
-    const r = await sendPush(s, { title, body, url, tag: "leave" });
+    const r = await sendPush(s, { title, body, url, tag: `leave-${Date.now()}` });
     if (r === "gone") await deleteSub(s.endpoint);
   }
 }

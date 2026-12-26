@@ -232,6 +232,10 @@ export async function addStaff(clinicId: number, mobile: string, name: string | 
   });
 }
 
+export async function setStaffName(clinicId: number, mobile: string, name: string | null): Promise<void> {
+  await rest(`clinic_staff?clinic_id=eq.${clinicId}&mobile=eq.${q(mobile)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ name }) });
+}
+
 /** Sets which doctors a nurse handles (null = all doctors). */
 export async function setNurseDoctors(clinicId: number, mobile: string, doctorIds: number[] | null): Promise<void> {
   await rest(`clinic_staff?clinic_id=eq.${clinicId}&mobile=eq.${q(mobile)}&role=eq.nurse`, {

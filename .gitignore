@@ -9,3 +9,7 @@ next-env.d.ts
 android/out/
 android/*.apk
 android/debug.keystore
+
+# every env file except the example
+.env*
+!.env.example

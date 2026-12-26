@@ -1,5 +1,6 @@
 import { superAccess } from "@/lib/access";
 import { changeOwner, enforceLimits, getClinic, staffOfClinic, updateClinic, upsertUser } from "@/lib/db";
+import { changeExtras, clinicExtras } from "@/lib/extrasOps";
 import { appUrl, fail, json, readJson } from "@/lib/http";
 import { checkDates, clinicState, daysLeft } from "@/lib/plan";
 import { todayIST } from "@/lib/time";
@@ -24,6 +25,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   return json({
     clinic: { ...c, link: `${appUrl()}/c/${c.slug}`, stateName: c.state, state: clinicState(c, today), daysLeft: daysLeft(c, today) },
     today,
+    appName: (await clinicExtras(c.id)).appName ?? "",
     doctors: staff.filter((s) => s.role === "doctor").length,
     nurses: staff.filter((s) => s.role === "nurse").length,
   });
@@ -78,8 +80,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       if ((await changeOwner(c.id, c.owner_mobile, owner)) === "TAKEN") return fail("MOBILE_TAKEN", 409, { field: "ownerMobile" });
     }
   }
-  if (!Object.keys(patch).length && body.ownerMobile === undefined) return fail("INVALID_INPUT", 400);
+  const appName = typeof body.app_name === "string" ? body.app_name.replace(/\s+/g, " ").trim().slice(0, 30) : undefined;
+  if (!Object.keys(patch).length && body.ownerMobile === undefined && appName === undefined) return fail("INVALID_INPUT", 400);
   if (Object.keys(patch).length) await updateClinic(c.id, patch);
+  if (appName !== undefined) await changeExtras(c.id, (x) => ({ ...x, appName }));
   const limitsChanged = patch.max_doctors !== undefined || patch.max_nurses !== undefined;
   const result = limitsChanged ? await enforceLimits(c.id) : null;
   return json({ ok: true, ...(result ?? {}) });
