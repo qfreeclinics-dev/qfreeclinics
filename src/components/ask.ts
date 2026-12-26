@@ -6,9 +6,10 @@ import { translate } from "@/lib/i18n";
  * A native <dialog>: it keeps the focus inside, closes with Escape / the Android back key, and needs no library.
  */
 export function ask(message: string, opts: { yes?: string; danger?: boolean } = {}): Promise<boolean> {
-  if (document.querySelector("dialog.ask")) return Promise.resolve(false); // one question at a time
+  if (document.querySelector("dialog[data-question]")) return Promise.resolve(false); // one question at a time
   const d = document.createElement("dialog");
   d.className = "ask" + (opts.danger ? " danger" : "");
+  d.dataset.question = "";
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text: string) => {
     const x = document.createElement(tag);
     x.className = cls;

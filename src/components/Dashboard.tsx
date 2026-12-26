@@ -1,7 +1,7 @@
 "use client";
 import FinishDay from "./FinishDay";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, usePoll } from "./client";
 import { useApp } from "./AppProvider";
@@ -30,6 +30,14 @@ export default function Dashboard({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [wName, setWName] = useState("");
   const [needExtra, setNeedExtra] = useState(false);
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [forPatients, setForPatients] = useState(false);
+  const walkinForm = useRef<HTMLFormElement>(null);
+  const extraBox = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const box = extraBox.current;
+    if (extraOpen && box && !box.open) box.showModal();
+  }, [extraOpen]);
   const [wMobile, setWMobile] = useState("");
   const [last, setLast] = useState<Issued | null>(null);
 
@@ -84,9 +92,10 @@ export default function Dashboard({ id }: { id: string }) {
       setLast({ number: r.data.number, name: r.data.name ?? wName, mobile: r.data.mobile ?? null, link: r.data.link ?? "", doctor: d.name, slotTime: r.data.slotTime ?? null });
       setWName("");
       setWMobile("");
+      setExtraOpen(false);
     } else {
       setMsg(err(r.error));
-      if (r.error === "FULL" || r.error === "CLOSED" || r.error === "NO_SLOT") setNeedExtra(true);
+      if (r.error === "FULL" || r.error === "CLOSED" || r.error === "NO_SLOT") { setNeedExtra(true); setExtraOpen(true); }
     }
     reload();
   }
@@ -186,26 +195,42 @@ export default function Dashboard({ id }: { id: string }) {
             <Msg text={msg} />
           </Card>
 
-          {active && data.slotsLeft !== null && data.slotsLeft !== undefined && data.slotsLeft <= 5 && (
-            <ExtraTokens key={d.id} clinicId={id} doctorId={d.id} left={data.slotsLeft} consult={d.consult_minutes} onDone={reload} />
-          )}
-
           <Card title={t("addWalkin")}>
-            <form onSubmit={(e) => void walkin(e)}>
+            <form ref={walkinForm} onSubmit={(e) => void walkin(e)}>
               <div className="two">
                 <label>{t("name")}<input required value={wName} onChange={(e) => setWName(e.target.value)} minLength={2} maxLength={40} /></label>
                 <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(e.target.value)} maxLength={14} /></label>
               </div>
               <button className="btn full" disabled={busy || !active}>{t("issueToken")}</button>
-              {needExtra && (
-                <div className="extra">
-                  <p className="hint">{t("extraHint")}</p>
-                  <button type="button" data-check className="btn full ghost" disabled={busy} onClick={async (e) => (await ask(t("confirmExtra", { name: wName }))) && void walkin(e, true)}>{t("extraToken")}</button>
-                </div>
-              )}
             </form>
+            {active && (
+              <div className="extra">
+                {needExtra && <p className="hint">{t("extraHint")}</p>}
+                <button type="button" className="btn full ghost" aria-haspopup="dialog" onClick={() => { setForPatients(false); setExtraOpen(true); }}>{t("extraToken")}</button>
+              </div>
+            )}
             {last && <TokenShare clinic={c.name} token={last} />}
           </Card>
+
+          {active && extraOpen && (
+            <dialog ref={extraBox} className="ask" aria-labelledby="extra-title" onClose={() => setExtraOpen(false)} onClick={(e) => e.target === e.currentTarget && setExtraOpen(false)}>
+              <p id="extra-title">{t("extraWho")}</p>
+              {needExtra && <p className="hint">{t("extraHint")}</p>}
+              <button type="button" data-check className="btn full" disabled={busy} onClick={async (e) => {
+                // no name yet: close the box and point at the name field
+                if (!walkinForm.current?.checkValidity()) {
+                  setExtraOpen(false);
+                  requestAnimationFrame(() => walkinForm.current?.reportValidity());
+                } else if (await ask(t("confirmExtra", { name: wName }))) {
+                  setExtraOpen(false);
+                  void walkin(e, true);
+                }
+              }}>{t("extraWalkinOnly")}</button>
+              <button type="button" className="btn full ghost" aria-pressed={forPatients} onClick={() => setForPatients(true)}>{t("extraForPatients")}</button>
+              {forPatients && <ExtraTokens key={d.id} clinicId={id} doctorId={d.id} left={data.slotsLeft ?? null} consult={d.consult_minutes} onDone={reload} />}
+              <button type="button" className="btn full ghost" onClick={() => setExtraOpen(false)}>{t("close")}</button>
+            </dialog>
+          )}
 
           <Card title={t("waitingList", { n: data.waiting.length })}>
             {data.waiting.length ? <ul className="list">{data.waiting.map((w) => row(w, "waiting"))}</ul> : <p className="muted">{t("nobodyWaiting")}</p>}

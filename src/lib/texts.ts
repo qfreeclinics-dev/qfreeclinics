@@ -1,6 +1,6 @@
 // Message texts (SMS, push and in-app). Keep them short. For real SMS, register the same wording as DLT templates
 // with {#var#} in place of each {value}.
-export type AlertKind = "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder" | "cancelled" | "self_cancelled";
+export type AlertKind = "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder" | "cancelled" | "self_cancelled" | "done";
 
 const T: Record<AlertKind, string> = {
   booked: "{clinic}: Booked with {doctor}, {when}. Token {n}. Track it here: {url}",
@@ -12,6 +12,7 @@ const T: Record<AlertKind, string> = {
   finished: "{clinic}: {doctor} cannot see more patients on {when} ({reason}). Your token {n} is cancelled by the clinic. Please book another day. {url}",
   cancelled: "{clinic}: Your token {n} with {doctor} on {when} is cancelled by the clinic. Please book another day. {url}",
   self_cancelled: "{clinic}: Your token {n} with {doctor} on {when} is cancelled, as you asked. {url}",
+  done: "{clinic}: Your visit with {doctor} is done. Thank you for visiting. Get well soon! 🌿",
   reminder: "{clinic}: Reminder. Your token {n} with {doctor} is on {when}. {url}",
   leave: "{clinic}: {doctor} is on leave on {when}. Your token {n} is cancelled. Please book another day. {url}",
 };

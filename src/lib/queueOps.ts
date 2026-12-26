@@ -279,9 +279,12 @@ export type StaffAction = "next" | "call" | "done" | "skip" | "cancel" | "requeu
 export async function applyAction(c: ClinicRow, d: DoctorRow, action: StaffAction, tokenId: number | null): Promise<{ ok: true; token: TokenRow | null } | { ok: false; error: string }> {
   let r: RpcResult<"serving"> | RpcResult<"token">;
   if (action === "next" || action === "call") {
+    // the patient who was inside is finished by this call
+    const inside = (await tokensOfDoctorDay(d.id, todayIST())).find((t) => t.status === "serving");
     r = await rpc<RpcResult<"serving">>("call_token", { p_clinic: c.id, p_doctor: d.id, p_day: todayIST(), p_token: action === "call" ? tokenId : null });
     if (!r.ok) return { ok: false, error: r.error };
     scheduleAlerts(c, d);
+    if (inside) later(() => notify(c, d, inside, "done"));
     return { ok: true, token: (r as { serving: TokenRow | null }).serving };
   }
   if (tokenId === null) return { ok: false, error: "INVALID_INPUT" };
@@ -296,7 +299,9 @@ export async function applyAction(c: ClinicRow, d: DoctorRow, action: StaffActio
     }
   }
   scheduleAlerts(c, d);
-  return { ok: true, token: (r as { token: TokenRow | null }).token };
+  const token = (r as { token: TokenRow | null }).token;
+  if (action === "done" && token) later(() => notify(c, d, token, "done"));
+  return { ok: true, token };
 }
 
 /** The patient lets `skip` more patients go before them. Returns the new number of patients ahead. */

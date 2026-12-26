@@ -85,6 +85,7 @@ export default function TokenPage({ code }: { code: string }) {
         <p className="center"><b>{data.name}</b>{data.guest ? ` · ${t("guestBadge")}` : ""}</p>
         <p className={"status " + s}>{upcomingDay ? t("tk_upcoming") : t("tk_" + s)}</p>
         {s === "serving" && <p className="center">{t("goInside")}</p>}
+        {s === "done" && <p className="center"><b>{t("getWell")}</b></p>}
         {s === "cancelled" && data.cancelReason !== null && <DayNote icon="🏥" title={t("byClinic")} text={data.cancelReason} />}
         {s === "waiting" && data.isToday && (
           <div className="stats">

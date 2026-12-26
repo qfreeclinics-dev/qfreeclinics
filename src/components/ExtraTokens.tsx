@@ -2,10 +2,10 @@
 import { useState, type FormEvent } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
-import { Card, Msg, useErr } from "./ui";
+import { Msg, useErr } from "./ui";
 
-/** Shown when today's tokens are nearly over: add more, with the gap between them. */
-export default function ExtraTokens({ clinicId, doctorId, left, consult, onDone }: { clinicId: string; doctorId: number; left: number; consult: number; onDone: () => void }) {
+/** Opens more times today that patients can book: how many, and the gap between them. */
+export default function ExtraTokens({ clinicId, doctorId, left, consult, onDone }: { clinicId: string; doctorId: number; left: number | null; consult: number; onDone: () => void }) {
   const { t } = useApp();
   const err = useErr();
   const [count, setCount] = useState("5");
@@ -24,16 +24,14 @@ export default function ExtraTokens({ clinicId, doctorId, left, consult, onDone 
   }
 
   return (
-    <Card tone="info" title={t("moreTitle")}>
-      <p>{t("moreLeft", { n: left })}</p>
-      <form onSubmit={add}>
-        <div className="two">
-          <label>{t("moreCount")}<input required inputMode="numeric" value={count} onChange={(e) => setCount(digits(e.target.value))} /></label>
-          <label>{t("moreGap")}<input required inputMode="numeric" value={minutes} onChange={(e) => setMinutes(digits(e.target.value))} /></label>
-        </div>
-        <Msg text={msg.text} ok={msg.ok} />
-        <button className="btn full" disabled={busy}>{t("moreAdd")}</button>
-      </form>
-    </Card>
+    <form onSubmit={add}>
+      {left !== null && left <= 5 && <p className="hint">{t("moreLeft", { n: left })}</p>}
+      <div className="two">
+        <label>{t("moreCount")}<input required inputMode="numeric" value={count} onChange={(e) => setCount(digits(e.target.value))} /></label>
+        <label>{t("moreGap")}<input required inputMode="numeric" value={minutes} onChange={(e) => setMinutes(digits(e.target.value))} /></label>
+      </div>
+      <Msg text={msg.text} ok={msg.ok} />
+      <button className="btn full" disabled={busy}>{t("moreAdd")}</button>
+    </form>
   );
 }
