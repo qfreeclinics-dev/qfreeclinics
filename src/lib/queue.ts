@@ -96,6 +96,9 @@ export type Level = 5 | 3 | 1;
 export const LEVELS: Level[] = [5, 3, 1];
 
 /** The smallest alert level reached with `ahead` patients in front (5, 3 or 1), or null when more than 5 are ahead. */
+/** "Move my turn back": at least this many patients are let go first, so it is offered only when that many are behind. */
+export const MIN_LATER = 5;
+
 export function levelFor(ahead: number | null): Level | null {
   if (ahead === null) return null;
   const reached = LEVELS.filter((l) => ahead <= l);

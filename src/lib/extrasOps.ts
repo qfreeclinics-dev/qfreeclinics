@@ -8,6 +8,8 @@ export interface ClinicExtras {
   appName?: string;
   /** Comma separated. */
   specialities?: string;
+  /** Patients choose only the date: booking takes the next free time of it. Set by the super admin. */
+  directBooking?: boolean;
   /** Extra tokens by doctor id. */
   slots?: Record<string, ExtraSlots[]>;
 }

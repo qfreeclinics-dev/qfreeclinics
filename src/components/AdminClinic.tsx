@@ -33,11 +33,12 @@ export default function AdminClinic({ id }: { id: string }) {
   const [plan, setPlan] = useState<"demo" | "paid">("paid");
   const [owner, setOwner] = useState("");
   const [patientLogin, setPatientLogin] = useState(true);
+  const [direct, setDirect] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const r = await api<{ clinic: Full; today: string; appName: string }>(`/api/admin/clinics/${id}`);
+    const r = await api<{ clinic: Full; today: string; appName: string; directBooking: boolean }>(`/api/admin/clinics/${id}`);
     if (r.error === "LOGIN_REQUIRED") return router.replace(`/login?next=/admin/clinic/${id}`);
     if (!r.ok) return setMsg(err(r.error));
     const x = r.data.clinic;
@@ -46,6 +47,7 @@ export default function AdminClinic({ id }: { id: string }) {
     setPlan(x.plan);
     setOwner(x.owner_mobile);
     setPatientLogin(x.patient_login);
+    setDirect(r.data.directBooking);
     setF({ name: x.name, address: x.address ?? "", district: x.district ?? "", pincode: x.pincode ?? "", state: x.stateName ?? "", phone: x.phone ?? "", phone2: x.phone2 ?? "", landline: x.landline ?? "", landline2: x.landline2 ?? "", from: x.valid_from ?? "", till: x.valid_till ?? "", md: String(x.max_doctors), mn: String(x.max_nurses), app_name: r.data.appName });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, router]);
@@ -129,7 +131,11 @@ export default function AdminClinic({ id }: { id: string }) {
               <input type="checkbox" checked={patientLogin} onChange={(e) => setPatientLogin(e.target.checked)} />
               <span>{t("patientLoginOn")}<br /><small className="hint">{t("patientLoginHint")}</small></span>
             </label>
-            <button className="btn full" onClick={() => post({ app_name: f.app_name ?? "", patient_login: patientLogin }, t("saved"))}>{t("save")}</button>
+            <label className="check">
+              <input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+              <span>{t("directBookingOn")}<br /><small className="hint">{t("directBookingHint")}</small></span>
+            </label>
+            <button className="btn full" onClick={() => post({ app_name: f.app_name ?? "", patient_login: patientLogin, directBooking: direct }, t("saved"))}>{t("save")}</button>
           </Card>
 
           <Card title={t("clinicDetails")}>

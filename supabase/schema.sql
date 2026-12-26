@@ -400,7 +400,7 @@ begin
   if did is null then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
   perform 1 from doctors where id = did for update;
   select * into t from tokens where id = p_token for update;
-  if t.status <> 'waiting' or t.day <> p_day or p_skip < 1 or p_skip > 20 then
+  if t.status <> 'waiting' or t.day <> p_day or p_skip < 1 or p_skip > 500 then
     return jsonb_build_object('ok', false, 'error', 'BAD_STATE');
   end if;
   if t.postponed >= 2 then return jsonb_build_object('ok', false, 'error', 'LIMIT_REACHED'); end if;

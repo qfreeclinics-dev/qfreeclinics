@@ -9,7 +9,7 @@ import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
 import { ask } from "./ask";
 import PoweredBy from "./PoweredBy";
 import PushPrompt from "./PushPrompt";
-import { levelFor } from "@/lib/queue";
+import { levelFor, MIN_LATER } from "@/lib/queue";
 import type { TokenView } from "@/lib/types";
 
 export default function TokenPage({ code }: { code: string }) {
@@ -20,7 +20,7 @@ export default function TokenPage({ code }: { code: string }) {
   useEffect(() => setMs(Math.max(pollMs(data), (data?.refreshSec ?? 0) * 1000)), [data]);
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
-  const [later, setLater] = useState(1);
+  const [later, setLater] = useState(MIN_LATER);
   const [busy, setBusy] = useState(false);
   const [near, setNear] = useState<string | null>(null);
   const status = data?.status;
@@ -37,7 +37,7 @@ export default function TokenPage({ code }: { code: string }) {
   const brk = data?.shortBreak ?? null; // the doctor's short break: a banner shows while it lasts
 
   useEffect(() => {
-    if (data) setLater((n) => Math.min(Math.max(1, n), Math.max(1, data.behind)));
+    if (data) setLater((n) => Math.min(Math.max(MIN_LATER, n), Math.max(MIN_LATER, data.behind)));
   }, [data?.behind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <Page title={t("yourToken")}>{error ? <Card><Msg text={err(error)} /></Card> : <Skeleton kind="token" />}</Page>;
@@ -65,8 +65,7 @@ export default function TokenPage({ code }: { code: string }) {
   const s = data.status;
   const live = s === "waiting" || s === "serving" || s === "skipped";
   const upcomingDay = live && !data.isToday;
-  const canLater = data.canManage && s === "waiting" && data.isToday && data.behind > 0 && data.postponesLeft > 0 && data.ahead !== null;
-  const maxLater = Math.min(data.behind, 10);
+  const canLater = data.canManage && s === "waiting" && data.isToday && data.behind >= MIN_LATER && data.postponesLeft > 0 && data.ahead !== null;
   // a guest has no login to find the booking again: the message keeps the details and the link
   const share = () => {
     const time = data.slotTime ?? (data.etaTime ? t("waAbout", { time: data.etaTime }) : "");
@@ -123,7 +122,7 @@ export default function TokenPage({ code }: { code: string }) {
           <p className="hint">{t("avgNow", { n: data.avgMinutes })}</p>
           <label>{t("laterPick")}
             <select value={later} onChange={(e) => setLater(Number(e.target.value))}>
-              {Array.from({ length: maxLater }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+              {Array.from({ length: data.behind - MIN_LATER + 1 }, (_, i) => MIN_LATER + i).map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
           <p><b>{t("laterNew", { n: (data.ahead ?? 0) + later, m: duration(newWait) })}</b></p>

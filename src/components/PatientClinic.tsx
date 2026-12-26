@@ -66,7 +66,25 @@ export default function PatientClinic({ slug }: { slug: string }) {
     if (mine && new URLSearchParams(window.location.search).get("home") === "1") router.replace(`/clinic/${mine.id}`);
   }, [me, slug, router]);
   // the tokens this phone booked at this clinic (a guest has no "my appointments" list)
-  useEffect(() => setLast(savedTokens(slug)), [slug]);
+  // a cancelled one is not shown, and is forgotten
+  useEffect(() => {
+    void (async () => {
+      const saved = savedTokens(slug);
+      const cancelled = new Set<string>();
+      await Promise.all(saved.map(async (x) => {
+        const r = await api<{ status?: string }>(`/api/public/token/${x.code}`);
+        if (r.ok && r.data.status === "cancelled") cancelled.add(x.code);
+      }));
+      const live = saved.filter((x) => !cancelled.has(x.code));
+      setLast(live);
+      if (!cancelled.size) return;
+      try {
+        localStorage.setItem("ct_last_" + slug, JSON.stringify(live));
+      } catch {
+        /* storage blocked */
+      }
+    })();
+  }, [slug]);
 
   const loadSlots = useCallback(async () => {
     if (!did) return;
@@ -109,11 +127,11 @@ export default function PatientClinic({ slug }: { slug: string }) {
     const r = await api<{ code?: string; number?: number }>(
       loggedIn ? "/api/book" : "/api/public/book",
       "POST",
-      loggedIn ? { doctorId: did, slotAt: at, name, consent } : { doctorId: did, slotAt: at, name, mobile, consent },
+      loggedIn ? { doctorId: did, slotAt: pick, name, consent } : { doctorId: did, slotAt: pick, name, mobile, consent },
     );
     if (r.ok && r.data.code) {
       try {
-        localStorage.setItem("ct_last_" + slug, JSON.stringify([...savedTokens(slug), { code: r.data.code, n: r.data.number ?? 0, name, day: at?.slice(0, 10) ?? todayIST() }].slice(-6)));
+        localStorage.setItem("ct_last_" + slug, JSON.stringify([...savedTokens(slug), { code: r.data.code, n: r.data.number ?? 0, name, day: pick?.slice(0, 10) ?? todayIST() }].slice(-6)));
       } catch {
         /* storage blocked */
       }
@@ -144,8 +162,51 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const nextAt = queue ? hm(queue.from) : "";
   const late = queue && new Date(queue.eta).getTime() - new Date(queue.from).getTime() >= 5 * 60000 ? hm(queue.eta) : "";
 
+  // Some clinics let the patient choose only the day: the time is then the next place in the line, or that day's first free one.
+  const direct = Boolean(data.directBooking);
+  const pick = !direct ? at : !queue && slots?.day === day ? slots.slots.find((s) => s.free)?.at ?? null : null;
+  const whenTime = pick ? hm(pick) : t("cp_nextAbout", { time: nextAt });
+
   const phones = [data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x));
   const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
+
+  const dayTabs = (
+    <div className="tabs">
+      {dayList.map((d) => (
+        <button key={d} className="tab" aria-selected={day === d} onClick={() => setDay(d)}>{data.closed.some((c) => c.day === d) ? "🔒 " : ""}{dayLabel(d)}</button>
+      ))}
+    </div>
+  );
+  // why nothing can be booked on the chosen day (full, leave, clinic closed)
+  const dayStatus = (
+    <>
+      {!queue && slots !== null && !slots.closed && slots.kind !== "leave" && !slots.slots.some((s) => s.free) && (
+        <div className="callbox">
+          <p><b>{t("noSlotsCall")}</b></p>
+          {data.phone && <a className="btn full" href={`tel:${data.phone}`}>📞 {t("callClinic")} {data.phone}</a>}
+        </div>
+      )}
+      {slots === null ? <Skeleton kind="slots" /> : slots.slots.length === 0 ? (queue ? null :
+        <DayNote icon={slots.closed ? "🏥" : slots.kind === "leave" ? "🏖" : "🕒"} title={t(slots.closed ? "clinicClosedDay" : slots.kind === "leave" ? "onLeave" : "noSlots")} text={slots.closed ? slots.reason : null} />
+      ) : null}
+    </>
+  );
+  const fields = (
+    <>
+      <label>{t("patientName")}<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} autoComplete="name" required /></label>
+      <p className="hint">{t("familyHint")}</p>
+      {!loggedIn && (
+        <label>{t("yourMobile")}<input value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} inputMode="numeric" autoComplete="tel" maxLength={14} required /></label>
+      )}
+      {!loggedIn && <p className="hint">{t("guestBadge")}: {t("guestHint")}</p>}
+      <label className="check">
+        <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <span>{t("consent")} <Link href="/privacy">{t("privacy")}</Link></span>
+      </label>
+      <Msg text={msg} />
+      <button className="btn full big" disabled={busy}>{t("getToken")}</button>
+    </>
+  );
 
   return (
     <Page title={t("appName")}>
@@ -228,20 +289,38 @@ export default function PatientClinic({ slug }: { slug: string }) {
             {d.hours && <p>🕒 {d.hours}</p>}
             <p className="hint">{d.state === "open" ? t("liveNow", { s: d.serving ?? "–", w: d.waiting }) : t("state_" + d.state)}</p>
             {d.shortBreak && <p className="hint">☎ {d.shortBreak.active ? t("breakBannerNow", { until: d.shortBreak.until }) : t("breakBannerLater", { from: d.shortBreak.from, until: d.shortBreak.until })}</p>}
-            <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t("checkSlots")}</button>
+            <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t(data.directBooking ? "cp_book" : "checkSlots")}</button>
           </div>
         ))}
       </Card>
       </div>
 
-      {doc && (
+      {doc && direct && (
+        // date, name and mobile in one card; the time is chosen for the patient
+        <div id="times" className="cp-anchor">
+          <Card title={`${t("confirmBooking")} · ${doc.name}`}>
+            <p className="hint">{t("chooseDay")}</p>
+            {dayTabs}
+            {dayStatus}
+            {me && !loggedIn && data.patientLogin ? (
+              // the login boxes are a form of their own, so they stay outside the booking form
+              <>
+                <p className="hint">{t("loginToBookHint")}</p>
+                <LoginBox onDone={() => void loadMe()} clinic={slug} />
+              </>
+            ) : me && (pick || queue) ? (
+              <form onSubmit={submit}>{fields}</form>
+            ) : (
+              <Msg text={msg} />
+            )}
+          </Card>
+        </div>
+      )}
+
+      {doc && !direct && (
         <div id="times" className="cp-anchor">
         <Card title={`${t("chooseDay")} · ${doc.name}`}>
-          <div className="tabs">
-            {dayList.map((d) => (
-              <button key={d} className="tab" aria-selected={day === d} onClick={() => setDay(d)}>{data.closed.some((c) => c.day === d) ? "🔒 " : ""}{dayLabel(d)}</button>
-            ))}
-          </div>
+          {dayTabs}
           {queue && (
             <button type="button" className="cp-next" aria-pressed={!at} onClick={() => { setAt(null); toForm(); }}>
               <b>{t("cp_joinNext")}</b>
@@ -250,15 +329,8 @@ export default function PatientClinic({ slug }: { slug: string }) {
             </button>
           )}
           {queue && slots?.slots.some((s) => s.free) && <p className="hint">{t("cp_orPick")}</p>}
-          {!queue && slots !== null && !slots.closed && slots.kind !== "leave" && !slots.slots.some((s) => s.free) && (
-            <div className="callbox">
-              <p><b>{t("noSlotsCall")}</b></p>
-              {data.phone && <a className="btn full" href={`tel:${data.phone}`}>📞 {t("callClinic")} {data.phone}</a>}
-            </div>
-          )}
-          {slots === null ? <Skeleton kind="slots" /> : slots.slots.length === 0 ? (queue ? null :
-            <DayNote icon={slots.closed ? "🏥" : slots.kind === "leave" ? "🏖" : "🕒"} title={t(slots.closed ? "clinicClosedDay" : slots.kind === "leave" ? "onLeave" : "noSlots")} text={slots.closed ? slots.reason : null} />
-          ) : (
+          {dayStatus}
+          {slots !== null && slots.slots.length > 0 && (
             <div className="slots">
               {slots.slots.map((s) => (
                 <button key={s.at} className="sl" aria-pressed={at === s.at} disabled={!s.free} onClick={() => { setAt(s.at); toForm(); }}>{s.time}</button>
@@ -269,12 +341,12 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </div>
       )}
 
-      {doc && (at || queue) && me && (
+      {doc && !direct && (pick || queue) && me && (
         <div id="confirm" className="cp-anchor">
           {!loggedIn && data.patientLogin ? (
             // booking needs a login; the picked doctor and time stay while the patient logs in right here
             <Card title={t("loginToBook")}>
-              <p><b>{doc.name}</b> · {dayLabel(day)} · {at ? at.slice(11, 16) : t("cp_nextAbout", { time: nextAt })}</p>
+              <p><b>{doc.name}</b> · {dayLabel(day)} · {whenTime}</p>
               <p className="hint">{t("loginToBookHint")}</p>
               <LoginBox onDone={() => void loadMe()} clinic={slug} />
             </Card>
@@ -282,26 +354,15 @@ export default function PatientClinic({ slug }: { slug: string }) {
             <>
               <form onSubmit={submit}>
                 <Card title={t("confirmBooking")}>
-                  <p><b>{doc.name}</b> · {dayLabel(day)} · {at ? at.slice(11, 16) : t("cp_nextAbout", { time: nextAt })}</p>
-                  <label>{t("patientName")}<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} autoComplete="name" required /></label>
-                  <p className="hint">{t("familyHint")}</p>
-                  {!loggedIn && (
-                    <label>{t("yourMobile")}<input value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} inputMode="numeric" autoComplete="tel" maxLength={14} required /></label>
-                  )}
-                  {!loggedIn && <p className="hint">{t("guestBadge")}: {t("guestHint")}</p>}
-                  <label className="check">
-                    <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                    <span>{t("consent")} <Link href="/privacy">{t("privacy")}</Link></span>
-                  </label>
-                  <Msg text={msg} />
-                  <button className="btn full big" disabled={busy}>{t("getToken")}</button>
+                  <p><b>{doc.name}</b> · {dayLabel(day)} · {whenTime}</p>
+                  {fields}
                 </Card>
               </form>
             </>
           )}
         </div>
       )}
-      {!at && !queue && <Msg text={msg} />}
+      {!direct && !pick && !queue && <Msg text={msg} />}
       <p className="foot"><Link href="/privacy">{t("privacy")}</Link></p>
       <PoweredBy />
     </Page>

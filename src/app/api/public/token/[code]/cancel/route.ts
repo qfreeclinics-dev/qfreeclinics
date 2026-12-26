@@ -1,6 +1,8 @@
 import { dbEnabled, getClinic, getDoctor, tokenByCode } from "@/lib/db";
 import { clientIp, fail, json } from "@/lib/http";
-import { applyAction } from "@/lib/queueOps";
+import { applyAction, notify } from "@/lib/queueOps";
+import { scheduleStaffAlert } from "@/lib/staffAlerts";
+import { after } from "next/server";
 import { allow } from "@/lib/rateLimit";
 import { getSession } from "@/lib/session";
 import { isCode } from "@/lib/validate";
@@ -20,5 +22,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
   if (t.mobile !== s.mobile) return fail("FORBIDDEN", 403);
   const r = await applyAction(c, d, "cancel", t.id);
   if (!r.ok) return fail(r.error, r.error === "BAD_STATE" ? 409 : 400);
+  after(() => notify(c, d, t, "self_cancelled").catch((e) => console.error("cancel message failed", e)));
+  scheduleStaffAlert(c, d, t, s.mobile, "cancelled");
   return json({ ok: true });
 }

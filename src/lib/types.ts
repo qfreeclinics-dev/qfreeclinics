@@ -140,6 +140,8 @@ export interface DoctorView {
 }
 
 export interface ClinicView {
+  /** patients choose only the date: booking takes the next free time of it */
+  directBooking?: boolean;
   appName?: string;
   specialities?: string[];
   /** seconds between refreshes, set by the super admin */

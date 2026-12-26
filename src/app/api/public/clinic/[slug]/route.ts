@@ -37,5 +37,5 @@ async function loadView(slug: string) {
   }
   const listed = [extras.specialities, ...view.doctors.map((v) => v.speciality)].flatMap((s) => (s ?? "").split(","));
   const specialities = [...new Map(listed.map((s) => s.trim()).filter(Boolean).map((s) => [s.toLowerCase(), s])).values()];
-  return { ...view, appName: extras.appName ?? "", specialities, refreshSec: (await refreshTimes()).clinic, tv: await tvConfig(c.id) };
+  return { ...view, appName: extras.appName ?? "", directBooking: Boolean(extras.directBooking), specialities, refreshSec: (await refreshTimes()).clinic, tv: await tvConfig(c.id) };
 }
