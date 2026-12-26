@@ -105,7 +105,7 @@ async function hasColumn(table: string, column: string): Promise<boolean> {
   if (!found.has(k) && (await rest(`${table}?select=${column}&limit=1`).then(() => true, () => false))) found.add(k);
   return found.has(k);
 }
-const staffCols = async () => ((await hasColumn("clinic_staff", "gender")) ? STAFF_COLS + ",gender" : STAFF_COLS);
+const staffCols = async () => STAFF_COLS + ((await hasColumn("clinic_staff", "gender")) ? ",gender" : "") + ((await hasColumn("clinic_staff", "notify")) ? ",notify" : "");
 const tokenCols = async () => ((await hasColumn("tokens", "cancel_reason")) ? TOKEN_COLS + ",cancel_reason" : TOKEN_COLS);
 async function doctorRow(row: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!("gender" in row) || (await hasColumn("doctors", "gender"))) return row;
@@ -195,6 +195,8 @@ export interface StaffRow {
   /** nurses: the doctors this nurse handles, null = all doctors */
   doctor_ids: number[] | null;
   active: boolean;
+  /** doctors and nurses: false = switched off the "new booking" push */
+  notify?: boolean;
 }
 
 const STAFF_COLS = "clinic_id,mobile,name,role,doctor_id,doctor_ids,active";
@@ -202,6 +204,13 @@ const STAFF_COLS = "clinic_id,mobile,name,role,doctor_id,doctor_ids,active";
 export async function staffOfMobile(mobile: string): Promise<StaffRow[]> {
   const res = await rest(`clinic_staff?mobile=eq.${q(mobile)}&select=${await staffCols()}`);
   return (await res.json()) as StaffRow[];
+}
+
+/** false = the database does not have the column yet (see the end of supabase/schema.sql). */
+export async function setStaffNotify(clinicId: number, mobile: string, on: boolean): Promise<boolean> {
+  if (!(await hasColumn("clinic_staff", "notify"))) return false;
+  await rest(`clinic_staff?clinic_id=eq.${clinicId}&mobile=eq.${q(mobile)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ notify: on }) });
+  return true;
 }
 
 export async function staffOfClinic(clinicId: number): Promise<StaffRow[]> {

@@ -539,3 +539,6 @@ grant execute on function purge_old_rows() to service_role;
 alter table doctors add column if not exists gender text;
 alter table clinic_staff add column if not exists gender text;
 alter table tokens add column if not exists cancel_reason text;
+
+-- v2.21: doctors and nurses can switch off the "new booking" push
+alter table clinic_staff add column if not exists notify boolean not null default true;

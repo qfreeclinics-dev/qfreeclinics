@@ -11,6 +11,7 @@ import { duration } from "@/lib/duration";
 import { Card, Msg, Page, useErr, Skeleton } from "./ui";
 import { ask } from "./ask";
 import LogoutButton from "./LogoutButton";
+import StaffAlerts from "./StaffAlerts";
 import ShortBreak from "./ShortBreak";
 import TokenShare, { type Issued } from "./TokenShare";
 import type { QueueState, StaffTokenView, StaffView } from "@/lib/types";
@@ -116,6 +117,7 @@ export default function Dashboard({ id }: { id: string }) {
 
   return (
     <Page title={c.name} tabs={id} back="/clinic" right={<LogoutButton slug={c.slug} />}>
+      <StaffAlerts clinicId={id} />
       {c.status === "pending" && <Card tone="warn"><p>{t("pendingBanner")}</p></Card>}
       {c.status === "suspended" && <Card tone="warn"><p>{t("suspendedBanner")}</p></Card>}
       {c.status === "active" && !data.accepting && d?.active !== false && <Card tone="warn"><p>{t("expiredBanner")}</p></Card>}

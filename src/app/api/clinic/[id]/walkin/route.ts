@@ -2,6 +2,7 @@ import { clinicAccess, pickDoctor } from "@/lib/access";
 import { closedDaysOf } from "@/lib/db";
 import { appUrl, fail, json, readJson } from "@/lib/http";
 import { bookWalkIn } from "@/lib/queueOps";
+import { scheduleStaffAlert } from "@/lib/staffAlerts";
 import { istParts } from "@/lib/slots";
 import { todayIST } from "@/lib/time";
 import { cleanMobile, cleanName } from "@/lib/validate";
@@ -25,5 +26,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if ((await closedDaysOf(a.clinic.id, todayIST(), todayIST())).length) return fail("CLINIC_CLOSED", 409);
   const r = await bookWalkIn(a.clinic, d, { name, mobile, extra: body.extra === true });
   if (!r.ok) return fail(r.error, STATUS[r.error] ?? 400);
+  scheduleStaffAlert(a.clinic, d, r.token, a.mobile);
   return json({ ok: true, number: r.token.number, name: r.token.name, slotTime: r.token.slot_at ? istParts(r.token.slot_at).time : null, mobile: r.token.mobile, link: `${appUrl()}/t/${r.token.code}` });
 }

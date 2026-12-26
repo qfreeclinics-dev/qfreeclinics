@@ -2,6 +2,7 @@ import { dbEnabled, doctorById, getClinic, setUserName } from "@/lib/db";
 import { clientIp, fail, ipHash, json, readJson } from "@/lib/http";
 import { bookNext, bookSlot } from "@/lib/queueOps";
 import { allow } from "@/lib/rateLimit";
+import { scheduleStaffAlert } from "@/lib/staffAlerts";
 import { getSession } from "@/lib/session";
 import { cleanName } from "@/lib/validate";
 
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
   const who = { name, mobile: s.mobile, source: "online" as const, ipHash: await ipHash(req) };
   const r = typeof body.slotAt === "string" ? await bookSlot(c, d, { ...who, slotAt: body.slotAt }) : await bookNext(c, d, who);
   if (!r.ok) return fail(r.error, STATUS[r.error] ?? 400);
+  scheduleStaffAlert(c, d, r.token, s.mobile);
   await setUserName(s.mobile, name);
   return json({ ok: true, code: r.token.code, number: r.token.number });
 }

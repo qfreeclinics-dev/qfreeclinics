@@ -59,7 +59,6 @@ export default function ClinicHome() {
       ))}
       {!me.clinics?.length && <Card><p>{t("noClinic")}</p></Card>}
       {me.isSuper && <Link className="btn full" href="/admin">{t("adminPanel")}</Link>}
-      <Link className="btn ghost full" href="/my">{t("myAppointments")}</Link>
       <button className="btn ghost full" onClick={logout}>{t("logout")}</button>
     </Page>
   );

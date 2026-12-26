@@ -1,6 +1,7 @@
 import { clinicAccess, pickDoctor } from "@/lib/access";
 import { appUrl, fail, json, readJson } from "@/lib/http";
 import { bookSlot } from "@/lib/queueOps";
+import { scheduleStaffAlert } from "@/lib/staffAlerts";
 import { cleanMobile, cleanName } from "@/lib/validate";
 
 const STATUS: Record<string, number> = {
@@ -23,5 +24,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (typeof body.slotAt !== "string") return fail("INVALID_INPUT", 400);
   const r = await bookSlot(a.clinic, d, { name, mobile, slotAt: body.slotAt, source: "nurse", ipHash: null });
   if (!r.ok) return fail(r.error, STATUS[r.error] ?? 400);
+  scheduleStaffAlert(a.clinic, d, r.token, a.mobile);
   return json({ ok: true, number: r.token.number, name: r.token.name, mobile: r.token.mobile, link: `${appUrl()}/t/${r.token.code}` });
 }
