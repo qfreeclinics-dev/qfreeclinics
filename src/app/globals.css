@@ -327,7 +327,7 @@ dialog.ask::backdrop{background:rgba(10,35,38,.55)}
 .ask-icon{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:var(--tint);color:var(--top);font-size:26px;font-weight:800}
 dialog.ask p{margin:0 0 18px;font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 .ask .btn.full{margin-top:8px}.ask form{text-align:left}
-.maint{max-width:420px;margin:0 auto;padding:18vh 22px;text-align:center}.maint-icon{font-size:56px}
+.maint{max-width:420px;margin:0 auto;padding:18vh 22px;text-align:center}.maint:has(.cp-hero){padding-top:20px}.maint-icon{font-size:56px}.maint .maint-icon{margin-top:24px}
 .push-why{margin:0 0 14px;padding-left:20px;text-align:left;line-height:1.5}dialog.ask p.hint{font-size:14px;font-weight:500}
 .ask-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 dialog.ask.danger .ask-icon{background:#fdeaea;color:var(--bad)}

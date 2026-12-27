@@ -39,7 +39,7 @@ export default function AdminClinic({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     const r = await api<{ clinic: Full; today: string; appName: string; directBooking: boolean }>(`/api/admin/clinics/${id}`);
-    if (r.error === "LOGIN_REQUIRED") return router.replace(`/login?next=/admin/clinic/${id}`);
+    if (r.error === "LOGIN_REQUIRED") return router.replace("/admin");
     if (!r.ok) return setMsg(err(r.error));
     const x = r.data.clinic;
     setC(x);

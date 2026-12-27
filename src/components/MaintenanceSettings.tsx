@@ -30,7 +30,7 @@ export default function MaintenanceSettings() {
   useEffect(() => {
     void api<Maintenance>("/api/admin/maintenance").then((r) => {
       if (r.ok) show(r.data);
-      else if (r.error === "LOGIN_REQUIRED" || r.error === "FORBIDDEN") router.replace("/login?next=/admin/maintenance");
+      else if (r.error === "LOGIN_REQUIRED" || r.error === "FORBIDDEN") router.replace("/admin");
       else setMsg({ text: err(r.error), ok: false });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

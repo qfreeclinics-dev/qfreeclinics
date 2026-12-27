@@ -167,7 +167,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const pick = !direct ? at : !queue && slots?.day === day ? slots.slots.find((s) => s.free)?.at ?? null : null;
   const whenTime = pick ? hm(pick) : t("cp_nextAbout", { time: nextAt });
 
-  const phones = [data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x));
+  const phones = [...new Set([data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x)))];
   const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
 
   const dayTabs = (

@@ -22,6 +22,9 @@ test("paths are matched to their clinic, and the admin stays open", () => {
   assert.equal(pathTarget("/my"), null);
   assert.equal(alwaysOpen("/admin/clinic/3"), true);
   assert.equal(alwaysOpen("/api/auth/verify"), true);
+  assert.equal(alwaysOpen("/api/public/clinic/djfp7k/logo"), true);
+  assert.equal(alwaysOpen("/login"), false);
+  assert.equal(alwaysOpen("/owner"), false);
   assert.equal(alwaysOpen("/c/djfp7k"), false);
   assert.equal(alwaysOpen("/clinic/3"), false);
 });

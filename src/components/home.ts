@@ -19,7 +19,7 @@ export function homeClinic(): string | null {
   }
 }
 
-export const ADMIN_LOGIN = "/login?next=/admin";
+export const ADMIN_LOGIN = "/admin";
 
 /**
  * Logs out and says where to go next. From a clinic's screen: that clinic's page before login.

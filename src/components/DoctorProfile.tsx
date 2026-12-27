@@ -17,7 +17,7 @@ export default function DoctorProfile({ slug, doctorId }: { slug: string; doctor
   if (!d) return <Page title={t("dp_title")} back={back}><Card><p>{t("e_NOT_FOUND")}</p></Card></Page>;
 
   const tags = (d.speciality ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const phones = [data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x));
+  const phones = [...new Set([data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x)))];
   const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
   const facts: [string, string | null][] = [
     [t("dp_experience"), d.experienceYears !== null ? t("yearsExp", { n: d.experienceYears }) : null],

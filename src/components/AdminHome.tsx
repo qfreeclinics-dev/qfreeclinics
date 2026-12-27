@@ -7,6 +7,7 @@ import { api, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, MoreButton, Page, useErr, Skeleton } from "./ui";
 import { ADMIN_LOGIN } from "./home";
+import LoginForm from "./LoginForm";
 import DemoRequests from "./DemoRequests";
 import RefreshSettings from "./RefreshSettings";
 import type { ClinicState, Summary } from "@/lib/plan";
@@ -53,17 +54,16 @@ export default function AdminHome() {
   useEffect(() => setLimit(30), [filter, qd]);
   const { data, error } = usePoll<{ clinics: AdminRow[]; summary: Summary; today: string; total: number; more: boolean }>(`/api/admin/clinics?filter=${filter}&q=${encodeURIComponent(qd)}&limit=${limit}`, 60000);
 
-  useEffect(() => {
-    if (error === "LOGIN_REQUIRED" || error === "FORBIDDEN") router.replace("/login?next=/admin");
-  }, [error, router]);
-
   async function logout() {
     await api("/api/auth/logout", "POST");
     router.replace(ADMIN_LOGIN);
   }
 
   // the first load shows a placeholder; later loads keep the old list on screen until the new one arrives
-  if (!data) return <Page title={t("adminTitle")}>{error && error !== "LOGIN_REQUIRED" ? <Msg text={err(error)} /> : <Skeleton kind="admin" />}</Page>;
+  // the super admin logs in right here on /admin
+  if (!data && (error === "LOGIN_REQUIRED" || error === "FORBIDDEN")) return <LoginForm onDone={() => window.location.reload()} />;
+
+  if (!data) return <Page title={t("adminTitle")}>{error ? <Msg text={err(error)} /> : <Skeleton kind="admin" />}</Page>;
 
   const list = data.clinics;
   const s = data.summary;

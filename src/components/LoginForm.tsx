@@ -1,7 +1,7 @@
 "use client";
 import BrandLogo from "./BrandLogo";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Page } from "./ui";
@@ -13,13 +13,19 @@ interface Me {
   clinics?: unknown[];
 }
 
-export default function LoginForm() {
+/** `/login` is for patients, doctors and nurses; `/owner` for clinic owners; `/admin` (with `onDone`) for the super admin. */
+export default function LoginForm({ owner = false, onDone }: { owner?: boolean; onDone?: () => void }) {
   const { t } = useApp();
   const router = useRouter();
-  const [admin, setAdmin] = useState(false);
-  useEffect(() => setAdmin(/^\/admin(\/|$)/.test(new URLSearchParams(window.location.search).get("next") ?? "")), []);
+  const admin = Boolean(onDone);
+
+  // already logged in: the owner goes straight to the clinic
+  useEffect(() => {
+    if (owner) void api<{ mobile: string | null }>("/api/me").then((r) => r.ok && r.data.mobile && router.replace("/clinic"));
+  }, [owner, router]);
 
   async function done() {
+    if (onDone) return onDone();
     // Where to go: a page that asked for the login, else the clinic screen for staff, else the patient's own page.
     const next = new URLSearchParams(window.location.search).get("next");
     if (next && next.startsWith("/") && !next.startsWith("//")) {
@@ -31,7 +37,7 @@ export default function LoginForm() {
   }
 
   return (
-    <Page title={t(admin ? "adminLogin" : "login")} back="/">
+    <Page title={t(admin ? "adminLogin" : owner ? "ownerLogin" : "login")} back="/">
       <BrandLogo />
       <Card>
         <LoginBox onDone={done} admin={admin} clinic={admin ? null : homeClinic()} />

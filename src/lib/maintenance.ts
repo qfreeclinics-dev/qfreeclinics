@@ -33,4 +33,4 @@ export function pathTarget(path: string): { slug: string } | { clinicId: number 
 }
 
 /** Stays open for everybody, so that the super admin can log in and the daily reminders still run. */
-export const alwaysOpen = (path: string) => /^\/(maintenance|privacy|login|admin|api\/admin|api\/auth|api\/me|api\/cron)(\/|$)/.test(path);
+export const alwaysOpen = (path: string) => /^\/(maintenance|privacy|admin|api\/admin|api\/auth|api\/me|api\/cron)(\/|$)|^\/api\/public\/clinic\/[^/]+\/logo$/.test(path);
