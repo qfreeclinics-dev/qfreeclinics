@@ -32,6 +32,17 @@ function showBusy(): () => void {
   };
 }
 
+/** Reloads once, so the server can show the maintenance page. Not again for a minute, so it can never loop. */
+function showMaintenance(): void {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem("ct_maint") ?? 0) < 60000) return;
+    sessionStorage.setItem("ct_maint", String(Date.now()));
+    window.location.reload();
+  } catch {
+    /* storage blocked: the error text is shown instead */
+  }
+}
+
 export async function api<T = Record<string, unknown>>(url: string, method: "GET" | "POST" | "PATCH" | "DELETE" = "GET", body?: unknown): Promise<ApiResult<T>> {
   const done = method === "GET" ? null : showBusy();
   try {
@@ -48,6 +59,7 @@ export async function api<T = Record<string, unknown>>(url: string, method: "GET
       /* empty body */
     }
     const err = (data as { error?: unknown }).error;
+    if (err === "MAINTENANCE") showMaintenance();
     return { ok: res.ok, status: res.status, data, error: res.ok ? null : typeof err === "string" ? err : "SERVER" };
   } catch {
     return { ok: false, status: 0, data: {} as T, error: "NETWORK" };

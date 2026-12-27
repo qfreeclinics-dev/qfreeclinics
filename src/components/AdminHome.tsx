@@ -70,6 +70,7 @@ export default function AdminHome() {
 
   return (
     <Page title={t("adminTitle")} right={<><Link className="btn sm" href="/admin/new">＋ {t("newClinic")}</Link><button className="ib t" style={{ padding: "0 10px" }} onClick={logout}>{t("logout")}</button></>}>
+      <Link className="btn full ghost" href="/admin/maintenance">🛠️ {t("maintAdmin")}</Link>
       <DemoRequests />
       <div className="tiles">
         {TILES.map(([f, k]) => (
