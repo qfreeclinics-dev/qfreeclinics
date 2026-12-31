@@ -12,7 +12,7 @@ interface InstallEvent extends Event {
  * "Install this clinic as an app" (PWA). The page gets its own manifest (clinic name + logo), so the home-screen icon is the clinic's.
  * Android/desktop Chrome gives an install event; iPhone has no such button, so we explain Share > Add to Home Screen.
  */
-export default function InstallApp({ slug, logoVersion, name }: { slug: string; logoVersion: number; name: string }) {
+export default function InstallApp({ slug, logoVersion, name, compact }: { slug: string; logoVersion: number; name: string; compact?: boolean }) {
   const { t } = useApp();
   const [ev, setEv] = useState<InstallEvent | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -53,6 +53,31 @@ export default function InstallApp({ slug, logoVersion, name }: { slug: string; 
 
   if (standalone) return null;
   if (installed) return <Card tone="ok"><p>✅ {t("installDone")}</p></Card>;
+  // on the token page it is one button, with the steps only when asked
+  if (compact)
+    return (
+      <div>
+      <button
+        className="btn full ghost"
+        aria-expanded={steps}
+        onClick={async () => {
+          // the browser's own install box where it offers one (needs https); otherwise say how to do it by hand
+          if (!ev) return setSteps((x) => !x);
+          await ev.prompt();
+          const c = await ev.userChoice;
+          if (c.outcome === "accepted") setInstalled(true);
+          setEv(null);
+        }}
+      >
+        📲 {t("installNow")}
+      </button>
+      {steps && !ev && (
+        <ol className="steps">
+          {(ios ? ["installIos1", "installIos2", "installIos3"] : ["installAnd1", "installAnd2", "installAnd3"]).map((k) => <li key={k}>{t(k)}</li>)}
+        </ol>
+      )}
+      </div>
+    );
   return (
     <Card tone="info">
       <p><b>📲 {t("installApp")}</b></p>

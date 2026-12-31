@@ -1,4 +1,5 @@
 "use client";
+import { tokenNo } from "@/lib/numbering";
 import { useEffect, useRef, useState } from "react";
 import { usePoll } from "./client";
 import { useApp } from "./AppProvider";
@@ -52,10 +53,10 @@ export default function Display({ slug }: { slug: string }) {
         {data.doctors.map((d) => (
           <section key={d.id} className="tvcard">
             <p className="lab">{d.name}{d.speciality ? ` · ${d.speciality}` : ""}</p>
-            <div className="tvnum">{d.state === "closed" ? "–" : d.serving ?? "–"}</div>
+            <div className="tvnum">{d.state === "closed" ? "–" : d.serving === null ? "–" : tokenNo(d.serving)}</div>
             {d.state !== "closed" && d.servingExtra && <p className="lab">{t("extraPill")}</p>}
             <div className="tvnext">
-              {d.state !== "open" ? <em>{t("state_" + d.state)}</em> : d.next.length ? d.next.map((n) => <span key={n}>{n}</span>) : <em>{t("nobodyWaiting")}</em>}
+              {d.state !== "open" ? <em>{t("state_" + d.state)}</em> : d.next.length ? d.next.map((n) => <span key={n}>{tokenNo(n)}</span>) : <em>{t("nobodyWaiting")}</em>}
             </div>
             <p className="lab small">{t("waitingN", { n: d.waiting })}</p>
           </section>

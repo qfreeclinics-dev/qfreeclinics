@@ -1,3 +1,4 @@
+import { pickedOwnTime } from "./reminder.ts";
 // The queue rules, kept free of any database or framework code so they can be tested.
 
 export type TokenStatus = "waiting" | "serving" | "done" | "skipped" | "cancelled";
@@ -15,6 +16,7 @@ export interface QTok {
   source?: string;
   /** Added by the desk with "Add to waiting list". */
   waitlist?: boolean;
+  auto_time?: boolean; // the system gave the slot, the patient did not pick it
   n5_sent_at?: string | null;
   n3_sent_at?: string | null;
   n1_sent_at?: string | null;
@@ -101,7 +103,7 @@ export function summarize(tokens: QTok[]): Summary {
     skipped: tokens.filter((t) => t.status === "skipped").length,
     cancelled: tokens.filter((t) => t.status === "cancelled").length,
     issued: tokens.filter((t) => t.status !== "cancelled").length,
-    lastNumber: tokens.reduce((m, t) => Math.max(m, t.number), 0),
+    lastNumber: tokens.reduce((m, t) => (t.number < 10000 ? Math.max(m, t.number) : m), 0),
   };
 }
 
@@ -129,6 +131,8 @@ export function pickAlerts<T extends QTok>(tokens: T[]): { called: T[]; near: { 
   const near: { token: T; ahead: number; level: Level; claim: Level[] }[] = [];
   waitingOrder(tokens).forEach((token, ahead) => {
     if (!token.mobile) return;
+    if (token.waitlist) return; // no time to promise them: they are told when called
+    if (pickedOwnTime(token)) return; // they get one reminder before their time instead
     const reached = LEVELS.filter((l) => ahead <= l);
     if (!reached.length) return;
     const level = reached[reached.length - 1]; // LEVELS is 5,3,1 so the last one reached is the smallest

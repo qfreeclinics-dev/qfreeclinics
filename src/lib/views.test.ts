@@ -90,7 +90,7 @@ test("doctor card carries profile details and the weekly timetable", () => {
   const d = doctor(1, { qualification: "MBBS", experience_years: 8, fee: 250, languages: "Tamil" });
   const hours = [{ doctor_id: 1, weekday: 1, start_time: "09:00:00", end_time: "12:00:00" }, { doctor_id: 2, weekday: 1, start_time: "10:00:00", end_time: "11:00:00" }];
   const v = buildClinicView(clinic, [d], {}, DAY, hours);
-  assert.equal(v.doctors[0].hours, "Mon 09:00–12:00");
+  assert.equal(v.doctors[0].hours, "Mon 9:00 AM–12:00 PM");
   assert.equal(v.doctors[0].fee, 250);
   assert.equal(v.doctors[0].qualification, "MBBS");
 });

@@ -1,3 +1,4 @@
+import { to12 } from "./time12.ts";
 import { cached, forget } from "./cache.ts";
 import { deleteSub, listClinics, readSetting, subsOfMobile, writeSetting } from "./db.ts";
 import { cleanMaintenance, underMaintenance, type Maintenance } from "./maintenance.ts";
@@ -24,7 +25,7 @@ export async function tellOwners(m: Maintenance): Promise<void> {
   if (!pushConfigured()) return;
   const back = m.until ? istParts(m.until) : null;
   const payload = m.on
-    ? { title: "QFree Clinics is under maintenance", body: `Booking and clinic screens are closed for a short while.${back ? ` Back on ${dmy(back.day)} at ${back.time}.` : ""}`, url: "/clinic", tag: "maintenance" }
+    ? { title: "QFree Clinics is under maintenance", body: `Booking and clinic screens are closed for a short while.${back ? ` Back on ${dmy(back.day)} at ${to12(back.time)}.` : ""}`, url: "/clinic", tag: "maintenance" }
     : { title: "QFree Clinics is back", body: "The maintenance is over. You can use the app again.", url: "/clinic", tag: "maintenance" };
   for (const mobile of new Set((await listClinics()).map((c) => c.owner_mobile))) {
     try {

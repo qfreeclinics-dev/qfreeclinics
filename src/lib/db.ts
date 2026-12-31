@@ -108,7 +108,8 @@ async function hasColumn(table: string, column: string): Promise<boolean> {
 }
 const staffCols = async () => STAFF_COLS + ((await hasColumn("clinic_staff", "gender")) ? ",gender" : "") + ((await hasColumn("clinic_staff", "notify")) ? ",notify" : "");
 const waitCol = async () => ((await hasColumn("tokens", "waitlist")) ? ",waitlist" : "");
-const tokenCols = async () => TOKEN_COLS + ((await hasColumn("tokens", "cancel_reason")) ? ",cancel_reason" : "") + (await waitCol());
+const autoCol = async () => ((await hasColumn("tokens", "auto_time")) ? ",auto_time" : "");
+const tokenCols = async () => TOKEN_COLS + (await autoCol()) + ((await hasColumn("tokens", "cancel_reason")) ? ",cancel_reason" : "") + (await waitCol());
 async function doctorRow(row: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!("gender" in row) || (await hasColumn("doctors", "gender"))) return row;
   const { gender: _, ...other } = row;
@@ -418,6 +419,19 @@ type SentColumn = "issued_sent_at" | "n5_sent_at" | "n3_sent_at" | "n1_sent_at" 
 /** Moves a token's place in the line. */
 export async function setQueueTs(tokenId: number, queue_ts: string): Promise<void> {
   await rest(`tokens?id=eq.${tokenId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ queue_ts }) });
+}
+
+/** Notes that the system chose this token's time, not the patient. */
+export async function setAutoTime(tokenId: number): Promise<void> {
+  if (!(await hasColumn("tokens", "auto_time"))) return;
+  await rest(`tokens?id=eq.${tokenId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ auto_time: true }) });
+}
+
+/** Marks a token as reminded. false when it already was. Without the column the notification list is used instead. */
+export async function claimReminder(tokenId: number): Promise<boolean> {
+  if (!(await hasColumn("tokens", "reminder_sent_at"))) return !(await notifiedTokens("reminder", [tokenId])).has(tokenId);
+  const res = await rest(`tokens?id=eq.${tokenId}&reminder_sent_at=is.null`, { method: "PATCH", headers: REPR, body: JSON.stringify({ reminder_sent_at: new Date().toISOString() }) });
+  return ((await res.json()) as unknown[]).length > 0;
 }
 
 /** Puts a token on the desk's waiting list. */

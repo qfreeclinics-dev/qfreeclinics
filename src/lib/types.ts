@@ -108,6 +108,8 @@ export interface TokenRow {
   n3_sent_at: string | null;
   n1_sent_at: string | null;
   called_sent_at: string | null;
+  auto_time?: boolean;
+  waitlist?: boolean;
 }
 
 /** What anybody holding the clinic link may see about one doctor. No names, no mobiles of patients. */
@@ -177,12 +179,16 @@ export interface TokenView {
   /** seconds between refreshes, set by the super admin */
   refreshSec?: number;
   cancelReason: string | null;
-  clinic: { slug: string; name: string; phone: string | null };
+  clinic: { slug: string; name: string; phone: string | null; logoVersion: number };
   doctor: { id: number; name: string; speciality: string | null };
   number: number;
   name: string;
   day: string;
   slotTime: string | null;
+  /** the patient picked no time: the slot was given by the system */
+  autoTime: boolean;
+  /** an extra patient on the waiting list: no time, called when the doctor is free */
+  waitlist: boolean;
   status: TokenStatus;
   isToday: boolean;
   ahead: number | null;
@@ -238,6 +244,9 @@ export interface StaffView {
   serving: StaffTokenView | null;
   waiting: StaffTokenView[];
   skipped: StaffTokenView[];
+  /** today's finished and cancelled tokens, the newest first */
+  finished: StaffTokenView[];
+  dropped: StaffTokenView[];
   done: number;
   cancelled: number;
   issued: number;

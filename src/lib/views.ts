@@ -94,13 +94,15 @@ export function buildTokenView(c: ClinicRow, d: DoctorRow, todays: QTok[], token
     }
   }
   return {
-    clinic: { slug: c.slug, name: c.name, phone: c.phone },
+    clinic: { slug: c.slug, name: c.name, phone: c.phone, logoVersion: c.logo_version },
     doctor: { id: d.id, name: d.name, speciality: d.speciality },
     number: shownNumber(token.number),
     cancelReason: token.cancel_reason ?? null,
     name: token.name,
     day: token.day,
     slotTime: token.slot_at ? istParts(token.slot_at).time : null,
+    autoTime: token.auto_time === true,
+    waitlist: token.waitlist === true,
     status: isToday ? live.find((t) => t.id === token.id)?.status ?? token.status : token.status,
     isToday,
     ahead,
@@ -154,6 +156,9 @@ export function buildStaffView(
     serving: serving ? row(serving) : null,
     waiting: waitingOrder(tokens).map(row),
     skipped: tokens.filter((t) => t.status === "skipped").sort((a, b) => a.number - b.number).map(row),
+    finished: tokens.filter((t) => t.status === "done").sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? "")).map(row),
+    // a cancelled token may have given its number to another one: it shows the number it had
+    dropped: tokens.filter((t) => t.status === "cancelled").reverse().map((t) => ({ ...row(t), number: shownNumber(t.number) })),
     done: s.done,
     cancelled: s.cancelled,
     issued: s.issued,

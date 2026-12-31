@@ -1,4 +1,5 @@
 "use client";
+import { to12 } from "@/lib/time12";
 import { useState } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
@@ -51,7 +52,7 @@ export default function ShortBreak({ clinicId, doctor, onChange }: { clinicId: s
     <div className="extra">
       {left > 0 && doctor.break_from && doctor.break_until ? (
         <>
-          <p><b>{running ? t("breakRunning") : t("breakPlanned")}</b>: {istParts(doctor.break_from).time} – {istParts(doctor.break_until).time} ({t("nMin", { n: left })})</p>
+          <p><b>{running ? t("breakRunning") : t("breakPlanned")}</b>: {to12(istParts(doctor.break_from).time)} – {to12(istParts(doctor.break_until).time)} ({t("nMin", { n: left })})</p>
           {doctor.break_reason && <p className="hint">{doctor.break_reason}</p>}
           <button className="btn ghost full" disabled={busy} onClick={end}>{running ? t("endBreakNow") : t("cancelBreak")}</button>
         </>

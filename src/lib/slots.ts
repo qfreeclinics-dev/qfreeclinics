@@ -1,4 +1,5 @@
 // Doctor timetable and appointment slots. Pure functions (no database), all in Indian time.
+import { to12 } from "./time12.ts";
 import type { DayRow, HourRow, Slot } from "./types.ts";
 
 export const hhmm = (t: string): number => {
@@ -85,7 +86,7 @@ export function formatHours(hours: HourRow[]): string {
     hours
       .filter((h) => h.weekday === wd)
       .sort((a, b) => hhmm(a.start_time) - hhmm(b.start_time))
-      .map((h) => `${h.start_time.slice(0, 5)}–${h.end_time.slice(0, 5)}`)
+      .map((h) => `${to12(h.start_time)}–${to12(h.end_time)}`)
       .join(", ");
   const groups: { from: number; to: number; t: string }[] = [];
   order.forEach((wd, i) => {

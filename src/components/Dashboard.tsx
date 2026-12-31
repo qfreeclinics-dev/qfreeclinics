@@ -1,4 +1,6 @@
 "use client";
+import { tokenNo } from "@/lib/numbering";
+import { to12 } from "@/lib/time12";
 import FinishDay from "./FinishDay";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -33,6 +35,8 @@ export default function Dashboard({ id }: { id: string }) {
   const [needExtra, setNeedExtra] = useState(false);
   const [forPatients, setForPatients] = useState(false);
   const walkinForm = useRef<HTMLFormElement>(null);
+  const [past, setPast] = useState<"finished" | "dropped" | null>(null); // which list is open under today's counts
+  const [onWa, setOnWa] = useState(true); // the typed mobile has WhatsApp
   const menu = useRef<HTMLDialogElement>(null);
   const times = useRef<HTMLDialogElement>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -110,7 +114,8 @@ export default function Dashboard({ id }: { id: string }) {
     const r = await api<{ number?: number; name?: string; mobile?: string | null; link?: string; slotTime?: string | null }>(`/api/clinic/${id}/walkin`, "POST", { doctorId: d.id, name: wName, mobile: wMobile, extra });
     setBusy(false);
     if (r.ok && r.data.number) {
-      setLast({ number: r.data.number, name: r.data.name ?? wName, mobile: r.data.mobile ?? null, link: r.data.link ?? "", doctor: d.name, slotTime: r.data.slotTime ?? null });
+      setLast({ number: r.data.number, name: r.data.name ?? wName, mobile: r.data.mobile ?? null, link: r.data.link ?? "", doctor: d.name, slotTime: r.data.slotTime ?? null, whatsapp: onWa });
+      setOnWa(true);
       setWName("");
       setWMobile("");
     } else {
@@ -137,10 +142,10 @@ export default function Dashboard({ id }: { id: string }) {
   const lineRow = (w: StaffTokenView) => (
     <li className="qrow qline under" key={w.id}>
       <div className="qtop">
-        <div className="tk">{w.number}</div>
+        <div className="tk">{tokenNo(w.number)}</div>
         <div className="who">
           <b>{w.name}</b>
-          {(w.slotTime || w.waitingMinutes > 0) && <small>{[w.slotTime && `🕒 ${w.slotTime}`, w.waitingMinutes > 0 && t("waitedMin", { n: duration(w.waitingMinutes) })].filter(Boolean).join(" · ")}</small>}
+          {(w.slotTime || w.waitingMinutes > 0) && <small>{[w.slotTime && `🕒 ${to12(w.slotTime)}`, w.waitingMinutes > 0 && t("waitedMin", { n: duration(w.waitingMinutes) })].filter(Boolean).join(" · ")}</small>}
         </div>
         {w.mobile && <a className="round" href={`tel:${w.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}
       </div>
@@ -156,10 +161,10 @@ export default function Dashboard({ id }: { id: string }) {
   const skippedRow = (w: StaffTokenView) => (
     <li className="qrow qline under" key={w.id}>
       <div className="qtop">
-        <div className="tk">{w.number}</div>
+        <div className="tk">{tokenNo(w.number)}</div>
         <div className="who">
           <b>{w.name}</b>
-          {w.slotTime && <small>🕒 {w.slotTime}</small>}
+          {w.slotTime && <small>🕒 {to12(w.slotTime)}</small>}
         </div>
         {w.mobile && <a className="round" href={`tel:${w.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}
       </div>
@@ -265,6 +270,7 @@ export default function Dashboard({ id }: { id: string }) {
                 <label>{t("name")}<input required value={wName} onChange={(e) => setWName(e.target.value)} minLength={2} maxLength={40} /></label>
                 <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(mobileInput(e.target.value))} /></label>
               </div>
+              {wMobile && <label className="check wa-same"><input type="checkbox" checked={onWa} onChange={(e) => setOnWa(e.target.checked)} /><span>{t("sameWa")}</span></label>}
               <button className="btn full" disabled={busy || !active || paused.walkin}>{t("issueToken")}</button>
               {active && (
                 <div className="extra">
@@ -290,10 +296,10 @@ export default function Dashboard({ id }: { id: string }) {
             <h2>{t("nowServing")}</h2>
             {data.serving ? (
               <div className="serving">
-                <div className="bignum">{data.serving.number}</div>
+                <div className="bignum">{tokenNo(data.serving.number)}</div>
                 <div>
                   <b>{data.serving.name}</b>
-                  {data.serving.slotTime && <span className="pill">🕒 {data.serving.slotTime}</span>}
+                  {data.serving.slotTime && <span className="pill">🕒 {to12(data.serving.slotTime)}</span>}
                   {data.serving.source === "walkin" && <span className="pill">{t(data.serving.extra ? "extraPill" : "walkin")}</span>}
                   <small className="muted">
                     {data.serving.mobile ? <a href={`tel:${data.serving.mobile}`}>{data.serving.mobile}</a> : t("noMobile")} · {t("inMin", { n: duration(data.serving.servingMinutes ?? 0) })}
@@ -338,10 +344,30 @@ export default function Dashboard({ id }: { id: string }) {
           <section className="card">
             <h2>{t("today")}</h2>
             <div className="counts">
-              {([["issued", data.issued], ["seen", data.done], ["cancelledN", data.cancelled], ["avgMin", data.avgMinutes]] as const).map(([k, n]) => (
-                <div key={k} className={"c-" + k}><b>{n}</b><span>{t(k)}{k === "issued" && data.slotsLeft !== null && data.slotsLeft !== undefined ? ` (${t("nLeft", { n: data.slotsLeft })})` : ""}</span></div>
-              ))}
+              {([["issued", data.issued], ["seen", data.done], ["cancelledN", data.cancelled], ["avgMin", data.avgMinutes]] as const).map(([k, n]) => {
+                const list = k === "seen" ? "finished" : k === "cancelledN" ? "dropped" : null;
+                const body = <><b>{n}</b><span>{t(k)}{k === "issued" && data.slotsLeft !== null && data.slotsLeft !== undefined ? ` (${t("nLeft", { n: data.slotsLeft })})` : ""}{list && (past === list ? " ▴" : " ▾")}</span></>;
+                // seen and cancelled open their list; the other two are only numbers
+                return list ? (
+                  <button key={k} type="button" className={"c-" + k} aria-expanded={past === list} onClick={() => setPast(past === list ? null : list)}>{body}</button>
+                ) : (
+                  <div key={k} className={"c-" + k}>{body}</div>
+                );
+              })}
             </div>
+            {past && (data[past]?.length ? (
+              <ul className="list">
+                {data[past].map((w) => (
+                  <li className="qrow qline" key={w.id}>
+                    <div className="tk">{tokenNo(w.number)}</div>
+                    <div className="who"><b>{w.name}</b><small>{[w.slotTime && `🕒 ${to12(w.slotTime)}`, w.mobile].filter(Boolean).join(" · ")}</small></div>
+                    {w.mobile && <a className="round" href={`tel:${w.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted center empty">{t("nobodyHere")}</p>
+            ))}
           </section>
         </>
       )}

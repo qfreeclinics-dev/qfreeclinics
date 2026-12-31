@@ -1,4 +1,6 @@
 "use client";
+import { tokenNo } from "@/lib/numbering";
+import { to12 } from "@/lib/time12";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -53,11 +55,11 @@ export default function MyPage() {
   const card = (a: Appt) => (
     <Card key={a.code + a.number}>
       <Link className="item" href={`/t/${a.code}`}>
-        <div className="tk">{a.number}</div>
+        <div className="tk">{tokenNo(a.number)}</div>
         <div className="who">
           <b>{a.clinic}</b>
           <small>{a.doctor}{a.speciality ? ` · ${a.speciality}` : ""}</small>
-          <small>{dayLabel(a.day)}{a.time ? ` · ${a.time}` : ""}</small>
+          <small>{dayLabel(a.day)}{a.time ? ` · ${to12(a.time)}` : ""}</small>
           {a.status === "cancelled" && a.cancelReason !== null && <small className="err">{t("byClinic")}{a.cancelReason ? `: ${a.cancelReason}` : ""}</small>}
         </div>
         <span className={"pill " + (a.status === "done" ? "active" : a.status === "cancelled" ? "suspended" : "pending")}>{t("tk_" + a.status)}</span>

@@ -1,5 +1,7 @@
 // Message texts (SMS, push and in-app). Keep them short. For real SMS, register the same wording as DLT templates
 // with {#var#} in place of each {value}.
+import { tokenNo } from "./numbering.ts";
+
 export type AlertKind = "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder" | "cancelled" | "self_cancelled" | "done";
 
 const T: Record<AlertKind, string> = {
@@ -13,9 +15,12 @@ const T: Record<AlertKind, string> = {
   cancelled: "{clinic}: Your token {n} with {doctor} on {when} is cancelled by the clinic. Please book another day. {url}",
   self_cancelled: "{clinic}: Your token {n} with {doctor} on {when} is cancelled, as you asked. {url}",
   done: "{clinic}: Your visit with {doctor} is done. Thank you for visiting. Get well soon! 🌿",
-  reminder: "{clinic}: Reminder. Your token {n} with {doctor} is on {when}. {url}",
+  reminder: "{clinic}: Reminder. Your time with {doctor} is {when}. Token {n}. Please be there. {url}",
   leave: "{clinic}: {doctor} is on leave on {when}. Your token {n} is cancelled. Please book another day. {url}",
 };
+
+/** The reminder when the doctor is behind. */
+const REMINDER_LATE = "{clinic}: Reminder. Your time with {doctor} is {when}. Token {n}. The doctor is about {mins} min late. {url}";
 
 /** Special wording when exactly one patient is ahead, or nobody is. */
 const NEAR_ONE = "{clinic}: Token {n} with {doctor}. Only 1 patient before you. Please be at the door. {url}";
@@ -27,5 +32,6 @@ export function smsText(kind: AlertKind, v: SmsVars): string {
   let tpl = T[kind];
   if (kind === "near" && Number(v.ahead) === 1) tpl = NEAR_ONE;
   if (kind === "near" && Number(v.ahead) === 0) tpl = NEAR_NEXT;
-  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String((v as Record<string, unknown>)[k] ?? ""));
+  if (kind === "reminder" && Number(v.mins) > 0) tpl = REMINDER_LATE;
+  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String((k === "n" && typeof v.n === "number" ? tokenNo(v.n) : (v as Record<string, unknown>)[k]) ?? ""));
 }

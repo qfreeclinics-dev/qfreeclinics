@@ -1,3 +1,4 @@
+import { nextWaitNumber, tokenNo, wantedNumber } from "./numbering.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { delayMinutes, hasActualAverage, aheadOf, avgServiceMinutes, estimateWaitMinutes, levelFor, uncoveredDoctors, pickAlerts, summarize, waitingOrder, type QTok, isExtra, countsToLimit } from "./queue.ts";
@@ -144,4 +145,19 @@ test("a marked patient is on the waiting list even when nobody has a booked time
 test("the waiting list does not use up the day's tokens", () => {
   const t = (status: "waiting" | "cancelled", waitlist: boolean) => ({ id: 1, number: 1, status, queue_ts: "2026-01-09T01:00:00Z", called_at: null, finished_at: null, waitlist });
   assert.deepEqual([t("waiting", false), t("waiting", true), t("cancelled", false)].map(countsToLimit), [true, false, false]);
+});
+
+test("a picked time gets no 5/3/1 alerts; a time given by the system does", () => {
+  const tok = { id: 1, number: 1, status: "waiting" as const, source: "online" as const, mobile: "9000000001", queue_ts: "2026-01-05T20:30:00+05:30", slot_at: "2026-01-05T20:30:00+05:30", called_at: null, finished_at: null };
+  assert.equal(pickAlerts([{ ...tok, auto_time: false }]).near.length, 0);
+  assert.equal(pickAlerts([{ ...tok, auto_time: true }]).near.length, 1);
+  assert.equal(pickAlerts([tok]).near.length, 1); // database not updated yet: as before
+});
+
+test("the waiting list counts from W1 and does not move the line's numbers", () => {
+  assert.equal(nextWaitNumber([{ number: 25 }]), 10001);
+  assert.equal(nextWaitNumber([{ number: 25 }, { number: 10001 }]), 10002);
+  assert.deepEqual([tokenNo(25), tokenNo(10002)], [25, "W2"]);
+  // no timetable: the database's count went on from the waiting list's number
+  assert.equal(wantedNumber("2026-01-05", 10, [], null, 10002, [{ number: 4, status: "waiting" }, { number: 10001, status: "waiting" }]), 5);
 });

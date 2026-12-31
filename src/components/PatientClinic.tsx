@@ -1,10 +1,13 @@
 "use client";
+import { tokenNo } from "@/lib/numbering";
+import { to12 } from "@/lib/time12";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
+import { savedTokens, type Saved } from "./savedTokens";
 import InstallApp from "./InstallApp";
 import LoginBox from "./LoginBox";
 import PushPrompt from "./PushPrompt";
@@ -18,15 +21,6 @@ interface SlotsRes { paused?: boolean; day: string; kind: string; slots: Slot[];
 interface Me { mobile: string | null; name?: string | null; isSuper?: boolean; clinics?: { id: number; slug: string; role: string }[] }
 
 const todayIST = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-interface Saved { code: string; n: number; name?: string; day: string }
-const savedTokens = (slug: string): Saved[] => {
-  try {
-    const v = JSON.parse(localStorage.getItem("ct_last_" + slug) ?? "[]") as Saved | Saved[] | null;
-    return (Array.isArray(v) ? v : v ? [v] : []).filter((x) => x.code && x.day >= todayIST());
-  } catch {
-    return []; // storage blocked
-  }
-};
 const plus = (day: string, n: number) => new Date(new Date(day + "T00:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
 
 /**
@@ -166,7 +160,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
   // Some clinics let the patient choose only the day: the time is then the next place in the line, or that day's first free one.
   const direct = Boolean(data.directBooking);
   const pick = !direct ? at : !queue && slots?.day === day ? slots.slots.find((s) => s.free)?.at ?? null : null;
-  const whenTime = pick ? hm(pick) : t("cp_nextAbout", { time: nextAt });
+  const whenTime = pick ? to12(hm(pick)) : t("cp_nextAbout", { time: nextAt });
 
   const phones = [...new Set([data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x)))];
   const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
@@ -289,7 +283,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
             {d.about && <p>{d.about}</p>}
             {d.hours && <p>🕒 {d.hours}</p>}
             {d.onlinePaused && <p className="hint">⏸ {t("onlinePaused")}</p>}
-            <p className="hint">{d.state === "open" ? t("liveNow", { s: d.servingExtra ? `${d.serving} (${t("extraPill")})` : d.serving ?? "–", w: d.waiting }) : t("state_" + d.state)}</p>
+            <p className="hint">{d.state === "open" ? t("liveNow", { s: d.serving === null ? "–" : d.servingExtra ? `${tokenNo(d.serving)} (${t("extraPill")})` : tokenNo(d.serving), w: d.waiting }) : t("state_" + d.state)}</p>
             {d.shortBreak && <p className="hint">☎ {d.shortBreak.active ? t("breakBannerNow", { until: d.shortBreak.until }) : t("breakBannerLater", { from: d.shortBreak.from, until: d.shortBreak.until })}</p>}
             <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t(data.directBooking ? "cp_book" : "checkSlots")}</button>
           </div>
@@ -335,7 +329,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
           {slots !== null && slots.slots.length > 0 && (
             <div className="slots">
               {slots.slots.map((s) => (
-                <button key={s.at} className="sl" aria-pressed={at === s.at} disabled={!s.free} onClick={() => { setAt(s.at); toForm(); }}>{s.time}</button>
+                <button key={s.at} className="sl" aria-pressed={at === s.at} disabled={!s.free} onClick={() => { setAt(s.at); toForm(); }}>{to12(s.time)}</button>
               ))}
             </div>
           )}

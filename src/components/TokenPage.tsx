@@ -1,4 +1,6 @@
 "use client";
+import { tokenNo } from "@/lib/numbering";
+import { to12 } from "@/lib/time12";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, dayLabel, usePoll } from "./client";
@@ -9,7 +11,10 @@ import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
 import { ask } from "./ask";
 import PoweredBy from "./PoweredBy";
 import PushPrompt from "./PushPrompt";
-import { levelFor, MIN_LATER } from "@/lib/queue";
+import InstallApp from "./InstallApp";
+import { rememberClinic } from "./home";
+import { keepToken } from "./savedTokens";
+import { MIN_LATER } from "@/lib/queue";
 import type { TokenView } from "@/lib/types";
 
 export default function TokenPage({ code }: { code: string }) {
@@ -22,17 +27,14 @@ export default function TokenPage({ code }: { code: string }) {
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [later, setLater] = useState(MIN_LATER);
   const [busy, setBusy] = useState(false);
-  const [near, setNear] = useState<string | null>(null);
-  const status = data?.status;
-  const ahead = data && data.status === "waiting" && data.isToday ? data.ahead : null;
 
-  // A banner shows when 5, 3 and 1 patients are ahead and when it is the patient's turn.
+  // the installed app opens on this clinic's page: it must know the clinic and this token
+  const slug = data?.clinic.slug;
   useEffect(() => {
-    if (status === "serving") return setNear(t("vibeNow"));
-    if (levelFor(ahead) === null) return setNear(null);
-    setNear(ahead !== null && ahead <= 1 ? t("vibeNext") : t("vibeNear", { n: ahead ?? 0 }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, ahead]);
+    if (!data || code.startsWith("demo-") || !["waiting", "serving", "skipped"].includes(data.status)) return;
+    rememberClinic(data.clinic.slug);
+    keepToken(data.clinic.slug, { code, n: data.number, name: data.name, day: data.day });
+  }, [slug, code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const brk = data?.shortBreak ?? null; // the doctor's short break: a banner shows while it lasts
 
@@ -63,78 +65,100 @@ export default function TokenPage({ code }: { code: string }) {
   }
 
   const s = data.status;
+  // a time the patient picked is theirs; a time the system gave follows the live line
+  const picked = data.slotTime !== null && !data.autoTime;
   const live = s === "waiting" || s === "serving" || s === "skipped";
   const upcomingDay = live && !data.isToday;
-  const canLater = data.canManage && s === "waiting" && data.isToday && data.behind >= MIN_LATER && data.postponesLeft > 0 && data.ahead !== null;
+  const canLater = data.canManage && !data.waitlist && s === "waiting" && data.isToday && data.behind >= MIN_LATER && data.postponesLeft > 0 && data.ahead !== null;
   // a guest has no login to find the booking again: the message keeps the details and the link
   const share = () => {
-    const time = data.slotTime ?? (data.etaTime ? t("waAbout", { time: data.etaTime }) : "");
+    const time = (data.slotTime ? to12(data.slotTime) : null) ?? (data.etaTime ? t("waAbout", { time: data.etaTime }) : "");
     const text = t("waBooking", { clinic: data.clinic.name, doctor: data.doctor.name, n: data.number, name: data.name, when: [dayLabel(data.day), time].filter(Boolean).join(", "), url: `${window.location.origin}/t/${code}` });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noreferrer");
   };
-  const newWait = data.estWait !== null ? data.estWait + later * data.avgMinutes : later * data.avgMinutes;
   return (
     <Page title={data.clinic.name} back={data.canManage ? "/my" : `/c/${data.clinic.slug}`}>
-      {near && (s === "waiting" || s === "serving") && <Card tone="ok"><p className="center"><b>🔔 {near}</b></p></Card>}
-      {brk && s === "waiting" && <Card tone="warn"><p className="center"><b>☎ {brk.active ? t("breakBannerNow", { until: brk.until }) : t("breakBannerLater", { from: brk.from, until: brk.until })}</b></p>{brk.reason && <p className="hint center">{brk.reason}</p>}<p className="hint center">{t("breakDelay", { n: duration(brk.minutes) })}</p></Card>}
-      <Card tone={s === "serving" ? "ok" : undefined}>
-        <p className="center muted">{data.doctor.name}{data.doctor.speciality ? ` · ${data.doctor.speciality}` : ""}</p>
-        <p className="center"><b>{dayLabel(data.day)}{data.slotTime ? ` · ${data.slotTime}` : ""}</b></p>
-        <p className="lab">{t("yourToken")}</p>
-        <div className="bignum mid">{data.number}</div>
-        <p className="center"><b>{data.name}</b>{data.guest ? ` · ${t("guestBadge")}` : ""}</p>
-        <p className={"status " + s}>{upcomingDay ? t("tk_upcoming") : t("tk_" + s)}</p>
-        {s === "serving" && <p className="center">{t("goInside")}</p>}
-        {s === "done" && <p className="center"><b>{t("getWell")}</b></p>}
-        {s === "cancelled" && data.cancelReason !== null && <DayNote icon="🏥" title={t("byClinic")} text={data.cancelReason} />}
-        {s === "waiting" && data.isToday && (
-          <div className="stats">
-            <div><b>{data.ahead ?? "–"}</b><span>{t("peopleAhead")}</span></div>
-            <div><b>{data.estWait !== null ? `~${duration(data.estWait)}` : "–"}</b><span>{t("minWait")}</span></div>
-            <div><b>{data.serving ?? "–"}</b><span>{t("nowServing")}{data.servingExtra ? ` · ${t("extraPill")}` : ""}</span></div>
-          </div>
-        )}
-        {s === "waiting" && data.isToday && data.etaTime && data.estWait !== null && data.estWait > 0 && (
-          <p className="center"><b>🕒 {t("etaAround", { time: data.etaTime })}</b></p>
-        )}
-        {s === "waiting" && data.isToday && data.earlyMin > 0 && <p className="center"><b>{t("earlyBy", { n: duration(data.earlyMin), slot: data.slotTime ?? "" })}</b></p>}
-        {s === "waiting" && data.isToday && data.delayMin > 0 && <p className="center late">{t("lateBy", { n: duration(data.delayMin), slot: data.slotTime ?? "" })}</p>}
-        {s === "waiting" && data.isToday && <p className="hint center">{t(data.avgActual ? "avgReal" : "avgSetting", { n: data.avgMinutes })}</p>}
-        {s === "waiting" && <p className="hint">{t("alertHint")}</p>}
-        {s === "skipped" && <p className="hint">{t("skippedHint")}</p>}
-        <Msg text={msg} />
-        <Msg text={okMsg} ok />
-      </Card>
+      {brk && s === "waiting" && <Card tone="warn"><p className="center"><b>☕ {brk.active ? t("breakBannerNow", { until: brk.until }) : t("breakBannerLater", { from: brk.from, until: brk.until })}</b></p></Card>}
 
-      {live && data.guest && (
-        <Card tone="info">
-          <p><b>{t("waKeepTitle")}</b></p>
-          <p className="hint">{t("waKeepHint")}</p>
-          <button type="button" className="btn full wa" onClick={share}>{t("waShare")}</button>
-          {!data.canManage && <p className="hint">{t("guestBanner")}</p>}
-        </Card>
-      )}
+      {/* only what a patient looks for: the number, who is inside, how many are ahead, and about when */}
+      <section className={"min is-" + s}>
+        <header>
+          <p className="min-doc">{data.doctor.name}{data.doctor.speciality && <small> · {data.doctor.speciality}</small>}</p>
+          <p className="min-sub">{dayLabel(data.day)}</p>
+        </header>
+        {data.waitlist && <p className="min-pill">{t("waitList")}</p>}
+        <p className="min-lab">{t("yourToken")}</p>
+        <div className="min-no">{tokenNo(data.number)}</div>
+        <p className="min-name">{data.name}{data.guest ? ` · ${t("guestBadge")}` : ""}</p>
+        <div className="min-tear" aria-hidden="true" />
+        {s === "waiting" && data.waitlist ? (
+          // no time can be promised to the waiting list: only who is inside
+          <>
+            <div className="min-two one">
+              <div><b>{data.serving === null ? "–" : tokenNo(data.serving)}</b><span>{t("nowServing")}</span></div>
+            </div>
+            <p className="min-calm">{t("waitNote")}</p>
+            <p className="min-tip">🔔 {t("waitAlert")}</p>
+          </>
+        ) : s === "waiting" && data.isToday ? (
+          <>
+            {/* the doctor is ahead: line numbers would read as "go now", so only the booked time is shown */}
+            {!(picked && data.earlyMin > 0) && !(picked && data.ahead === 0 && (data.estWait ?? 0) > 30) && (
+              <div className="min-two">
+                <div><b>{data.serving === null ? "–" : tokenNo(data.serving)}</b><span>{t("nowServing")}</span></div>
+                <div><b>{data.ahead ?? "–"}</b><span>{t("aheadShort")}</span></div>
+                <div><b>{data.estWait ?? "–"}</b><span>{t("minsWaitShort")}</span></div>
+              </div>
+            )}
+            {/* the time they were given, next to the time to go now: the same unless the line moved */}
+            <div className="min-when">
+              {data.slotTime && <p><span>{t("bookedTime")}</span><b>{to12(data.slotTime)}</b></p>}
+              {(picked && data.delayMin === 0) || data.etaTime ? <p className="go"><span>{t("comeNow")}</span><b>{to12((picked && data.delayMin === 0 ? data.slotTime : data.etaTime) ?? "")}</b></p> : null}
+            </div>
+            {picked && data.delayMin > 0 && <p className="late">{t("lateBy", { n: duration(data.delayMin), slot: data.slotTime ?? "" })}</p>}
+            {data.earlyMin > 0 && <p className="min-calm">{picked ? t("earlyBy", { slot: data.slotTime ?? "" }) : t("comeSoon")}</p>}
+            <p className="min-tip">🔔 {t(picked ? "alertSlot" : "alertShort")}</p>
+          </>
+        ) : (
+          <>
+            <p className="min-pill">{upcomingDay ? t("tk_upcoming") : t("tk_" + s)}</p>
+            {upcomingDay && <p className="min-time"><b>{data.slotTime ? to12(data.slotTime) : ""}</b><span>{dayLabel(data.day)}</span></p>}
+          </>
+        )}
+      </section>
+
+      <Msg text={msg} />
+      <Msg text={okMsg} ok />
+      {s === "serving" && <Card tone="ok"><p className="center"><b>{t("goInside")}</b></p></Card>}
+      {s === "done" && <Card tone="ok"><p className="center"><b>{t("getWell")}</b></p></Card>}
+      {s === "skipped" && <Card tone="warn"><p className="center">{t("skippedHint")}</p></Card>}
+      {s === "cancelled" && data.cancelReason !== null && <DayNote icon="🏥" title={t("byClinic")} text={data.cancelReason} />}
+
       {live && data.canManage && <PushPrompt />}
-      {live && <Link className="btn full ghost" href={`/c/${data.clinic.slug}`}>{t("bookFamily")}</Link>}
-
-      {canLater && (
-        <Card title={t("laterTitle")}>
-          <p className="hint">{t("laterHint")}</p>
-          <p className="hint">{t("avgNow", { n: data.avgMinutes })}</p>
-          <label>{t("laterPick")}
-            <select value={later} onChange={(e) => setLater(Number(e.target.value))}>
-              {Array.from({ length: data.behind - MIN_LATER + 1 }, (_, i) => MIN_LATER + i).map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-          <p><b>{t("laterNew", { n: (data.ahead ?? 0) + later, m: duration(newWait) })}</b></p>
-          <button className="btn full" disabled={busy} onClick={postpone}>{t("laterBtn", { n: later })}</button>
-          <p className="hint">{t("laterLeft", { n: data.postponesLeft })}</p>
-        </Card>
-      )}
-
-      {live && s !== "serving" && data.canManage && <button className="btn ghost full" onClick={cancel}>{t("cancelToken")}</button>}
+      {live && data.guest && <button type="button" className="btn full wa" onClick={share}>{t("waShare")}</button>}
       {!live && <Link className="btn full" href={`/c/${data.clinic.slug}`}>{t("takeNew")}</Link>}
-      {data.clinic.phone && <p className="center"><a href={`tel:${data.clinic.phone}`}>📞 {data.clinic.phone}</a></p>}
+      {data.clinic.phone && <a className="btn full ghost" href={`tel:${data.clinic.phone}`}>📞 {t("callClinic")}</a>}
+      <InstallApp compact slug={data.clinic.slug} logoVersion={data.clinic.logoVersion} name={data.clinic.name} />
+
+      {/* everything else waits until it is asked for */}
+      {live && (
+        <details className="card tk-more">
+          <summary>{t("more")}</summary>
+          <p className="hint">{data.name} · {dayLabel(data.day)}{data.slotTime ? ` · ${to12(data.slotTime)}` : ""}</p>
+          <Link className="btn full ghost" href={`/c/${data.clinic.slug}`}>{t("bookFamily")}</Link>
+          {canLater && (
+            <>
+              <label>{t("laterPick")}
+                <select value={later} onChange={(e) => setLater(Number(e.target.value))}>
+                  {Array.from({ length: data.behind - MIN_LATER + 1 }, (_, i) => MIN_LATER + i).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <button type="button" className="btn full ghost" disabled={busy} onClick={postpone}>{t("laterBtn", { n: later })}</button>
+            </>
+          )}
+          {s !== "serving" && data.canManage && <button type="button" className="textbtn tk-cancel" onClick={cancel}>{t("cancelToken")}</button>}
+        </details>
+      )}
       <p className="foot">{data.canManage && <><Link href="/my">{t("myAppointments")}</Link> · </>}<Link href="/privacy">{t("privacy")}</Link></p>
       <PoweredBy />
     </Page>

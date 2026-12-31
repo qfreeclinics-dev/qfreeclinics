@@ -26,6 +26,7 @@ label{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:14
 input[data-missing]:invalid,select[data-missing]:invalid,textarea[data-missing]:invalid{border-color:var(--bad);background:#fdecea;outline:2px solid var(--bad)}
 label.check{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;color:var(--ink)}
 label.check input{width:20px;height:20px;margin-top:2px}
+label.check.wa-same{font-size:.85rem;margin:0 0 10px}.wa-same input{width:18px;height:18px;margin-top:0}
 input,select,textarea{font:inherit;color:var(--ink);padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
 textarea{resize:vertical}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:var(--acc)}
@@ -485,7 +486,7 @@ dialog.sheet::backdrop{background:rgba(10,35,38,.55)}
 .nowcard small,.nowcard small.muted{margin-top:3px}
 .nowcard .btn.big{min-height:48px;padding:11px;font-size:17px;border-radius:12px;margin-top:0}
 .nowcard .textbtn{margin-top:0;min-height:40px}
-.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.counts div{padding:10px 2px;border-radius:12px;background:var(--bg)}.counts b{display:block;font-size:28px;line-height:1.1;color:var(--top)}.counts span{font-size:12px;font-weight:600;color:var(--mut)}.counts .c-seen{background:#e6f6ec}.counts .c-seen b{color:var(--ok)}.counts .c-cancelledN{background:#fdeaea}.counts .c-cancelledN b{color:var(--bad)}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.counts>*{padding:10px 2px;border:0;border-radius:12px;background:var(--bg);color:inherit;font:inherit}.counts button{cursor:pointer}.counts button[aria-expanded=true]{box-shadow:0 0 0 2px var(--top) inset}.counts b{display:block;font-size:28px;line-height:1.1;color:var(--top)}.counts span{font-size:12px;font-weight:600;color:var(--mut)}.counts .c-seen{background:#e6f6ec}.counts .c-seen b{color:var(--ok)}.counts .c-cancelledN{background:#fdeaea}.counts .c-cancelledN b{color:var(--bad)}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.cardhead h2{margin:0}
 .dots{flex:none;width:44px;height:40px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--top);font-size:22px;font-weight:800;cursor:pointer}
 /* bottom sheets */
@@ -520,3 +521,29 @@ html.splashing .splash{position:fixed;inset:0;z-index:1000;display:flex;flex-dir
 .sheet .morebox{margin:0;padding:0;background:none}
 .picks{grid-template-columns:repeat(auto-fit,minmax(52px,1fr))}.picks input{min-width:0;min-height:44px;padding:4px;text-align:center;border-radius:12px;font-weight:700;font-size:15px}.picks input.on{border:2px solid var(--top)}
 .toast{position:fixed;z-index:30;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:532px;margin:0 auto;padding:14px 16px;border-radius:14px;background:var(--ok);color:#fff;font-weight:700;text-align:center;box-shadow:0 10px 26px rgba(13,60,66,.3);animation:splashup .25s both}
+
+/* the patient's token page: few words, big numbers */
+.min{background:#fff;border-radius:24px;box-shadow:var(--shadow);padding:20px 16px;text-align:center}
+.min p{margin:0}.min-doc{font-weight:800;font-size:17px}.min .min-doc small{display:inline}.min-doc small,.min-sub{font-weight:600;font-size:13px;color:var(--mut)}.min .min-name{font-weight:700;font-size:18px}.min .late{margin-top:10px}.min .min-tip{margin-top:12px;font-size:13px;color:var(--mut)}.min .min-lab{margin-top:14px;font-size:13px;color:var(--mut)}
+.min-no{font-size:104px;font-weight:800;line-height:1.05;color:var(--top)}
+.min-two{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.min-two div+div{border-left:1px solid var(--line)}.min-two b{display:block;font-size:34px;line-height:1.1}.min-two span{font-size:13px;color:var(--mut)}
+.min .min-time{margin-top:14px}.min-time b{display:block;font-size:34px;color:var(--top)}.min-time span{font-size:13px;color:var(--mut)}
+.min-when{display:flex;gap:10px;margin-top:14px}.min .min-when p{flex:1;padding:10px 6px;border:1px solid var(--line);border-radius:14px}.min-when span{display:block;font-size:12px;color:var(--mut)}.min-when b{font-size:24px;white-space:nowrap}.min .min-when p.go{background:var(--tint);border-color:var(--tint)}.min-when .go b{color:var(--top)}
+.min .min-pill{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:99px;font-weight:800;background:#fff0c2;color:#6b4a00}
+.min.is-serving{background:#e6f6ec}.min.is-serving .min-pill,.min.is-done .min-pill{background:#c9f0d8;color:#0f5c30}
+.min.is-cancelled .min-pill,.min.is-skipped .min-pill{background:#fdeaea;color:var(--bad)}.min.is-cancelled .min-no{color:var(--mut)}
+.tk-more summary{font-weight:700;cursor:pointer;text-align:center}.tk-more[open] summary{margin-bottom:10px}.tk-more .btn{margin-bottom:8px}
+.tk-cancel{display:block;margin:6px auto 0;color:var(--bad)}
+/* shaped like the paper token: a coloured strip, the number, a tear line with a bite on each side */
+.min{position:relative;padding:0 16px 20px;overflow:hidden;border-radius:18px}
+.min header{margin:0 -16px;padding:14px 16px;background:var(--top);color:#fff}.min header .min-doc small,.min header .min-sub{color:#c4e1e3}
+.min .min-lab{letter-spacing:.3em;text-transform:uppercase;font-weight:800}
+.min-tear{position:relative;margin:16px -16px 0;border-top:3px dashed var(--line)}
+.min-tear::before,.min-tear::after{content:"";position:absolute;top:-14px;width:26px;height:26px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 4px rgba(13,60,66,.12)}
+.min-tear::before{left:-13px}.min-tear::after{right:-13px}
+.min-tear+.min-two{border-top:0;margin-top:4px}
+.min .min-calm{margin-top:12px;padding:10px 12px;border-radius:12px;background:#e6f6ec;color:#0f5c30;font-weight:700}
+.min-two.one{grid-template-columns:1fr}
+.min.is-serving header{background:var(--ok)}.min.is-done header,.min.is-cancelled header{background:#5d7476}
+.counts~.list,.counts~.empty{margin-top:12px}

@@ -1,15 +1,17 @@
 // Server-side queue actions: call the atomic SQL functions, then send any alerts that became due.
+import { to12 } from "./time12.ts";
 import { after } from "next/server";
-import {
+import { setAutoTime, claimReminder,
   addNotification, bookedSlots, claimAlert, closedDaysOf, daysOfDoctor, deleteSub, DbError, hoursOfDoctor, logSms, rpc, subsOfMobile, setQueueTs, setWaitlist, tokensOfDoctorDay, upsertUser, updateDoctor, setTokenMobile, setTokenNumber,
 } from "./db.ts";
-import { canAddFamily } from "./family.ts";
-import { releasedNumber, wantedNumber } from "./numbering.ts";
+import { nextWaitNumber, releasedNumber, tokenNo, wantedNumber } from "./numbering.ts";
 import { appUrl } from "./http.ts";
 import { afterLastSlot, planJoin, slotWindows, type JoinPlan } from "./joinQueue.ts";
 import { breakMinutesLeft, type BreakPlan } from "./brk.ts";
 import { bookingWindow, STAFF_BOOK_DAYS } from "./leave.ts";
 import { aheadOf, avgServiceMinutes, LEVELS, countsToLimit, pickAlerts, servingToken, waitingOrder, type Level } from "./queue.ts";
+import { breakConcerns, reminderDue } from "./reminder.ts";
+import { buildTokenView } from "./views.ts";
 import { pushConfigured, sendPush } from "./push.ts";
 import { isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
 import { extraCount, extraWindows } from "./extra.ts";
@@ -38,7 +40,7 @@ const COL = { 5: "n5_sent_at", 3: "n3_sent_at", 1: "n1_sent_at" } as const;
 /** "05 Jan, 10:30" (or just the date for a walk-in token). */
 export function whenText(t: Pick<TokenRow, "day" | "slot_at">): string {
   const date = dmy(t.day);
-  return t.slot_at ? `${date}, ${istParts(t.slot_at).time}` : date;
+  return t.slot_at ? `${date}, ${to12(istParts(t.slot_at).time)}` : date;
 }
 
 /**
@@ -64,11 +66,12 @@ export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: Aler
       if (r === "gone") await deleteSub(s.endpoint);
     }
   }
-  // SMS costs money, so only two messages use it: the booking, and the first "patients before you". And only when push did not reach.
-  const wantSms = !pushed && (kind === "booked" || (kind === "near" && extra.sms === true));
+  // SMS costs money, so only two messages use it: the booking, and then the first "patients before you" or the reminder. And only when push did not reach.
+  // a picked time has no "before you" alert: its reminder takes that message's place
+  const wantSms = !pushed && (kind === "booked" || kind === "reminder" || (kind === "near" && extra.sms === true));
   if (wantSms && smsConfigured()) {
     try {
-      await sendSms({ mobile: t.mobile, kind, text: smsText(kind, { ...vars, url }), vars: { clinic: c.name, doctor: d.name, n: String(t.number), ahead: String(ahead ?? ""), when: vars.when, until: extra.until ?? "", mins: String(extra.mins ?? ""), url } });
+      await sendSms({ mobile: t.mobile, kind, text: smsText(kind, { ...vars, url }), vars: { clinic: c.name, doctor: d.name, n: String(tokenNo(t.number)), ahead: String(ahead ?? ""), when: vars.when, until: extra.until ?? "", mins: String(extra.mins ?? ""), url } });
       await logSms(c.id, t.mobile, kind, true);
     } catch (e) {
       console.error("SMS failed", kind, e);
@@ -77,11 +80,21 @@ export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: Aler
   }
 }
 
-/** Sends the "5 / 3 / 1 before you" and "your turn" alerts that are due for one doctor. Each alert is claimed once. */
+/** Sends one "your time is coming" reminder, with how late the doctor is. false when it was sent before. */
+export async function remind(c: ClinicRow, d: DoctorRow, t: TokenRow, todays: TokenRow[], nowMs: number = Date.now()): Promise<boolean> {
+  if (!(await claimReminder(t.id))) return false;
+  const late = buildTokenView(c, d, todays, t, todayIST(), null, nowMs).delayMin;
+  await notify(c, d, t, "reminder", undefined, late >= 10 ? { mins: late } : {});
+  return true;
+}
+
+/** Sends the alerts that are due for one doctor: "5 / 3 / 1 before you", "your turn", and the reminder. Each is claimed once. */
 export async function runAlerts(c: ClinicRow, d: DoctorRow): Promise<void> {
   const tokens = await tokensOfDoctorDay(d.id, todayIST());
   const { called, near } = pickAlerts(tokens);
   for (const t of called) if (await claimAlert(t.id, "called_sent_at")) await notify(c, d, t, "called");
+  // also here, not only on the 10-minute timer
+  for (const t of tokens.filter((x) => reminderDue(x, Date.now()))) await remind(c, d, t, tokens);
   for (const { token, ahead, level, claim } of near) {
     const also = claim.filter((l) => l !== level).map((l) => COL[l]);
     if (await claimAlert(token.id, COL[level], also)) await notify(c, d, token, "near", ahead, { sms: claim.includes(5) });
@@ -131,8 +144,7 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
       p_name: input.name,
       p_mobile: mobile,
       p_source: input.source,
-      // a logged-in patient is not limited by phone or network; guests still are
-      p_ip: input.source === "online" ? null : input.ipHash,
+      p_ip: null, // no limit on how many tokens one phone or network takes
       p_code: newTokenCode(),
       p_slot: input.slotAt,
       ...(force ? { p_force: true } : {}),
@@ -153,18 +165,12 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
       r = await call();
     }
   }
-  // The database refuses a second token on one number. A family member (another name) is still let in: the token is
-  // issued without the number, which is then written onto it.
+  // The database refuses a second token on one number. There is no such limit here: the token is issued without the
+  // number, which is then written onto it.
   let family = false;
   if (!r.ok && r.error === "ALREADY" && input.mobile) {
-    const open = (await tokensOfDoctorDay(d.id, input.day)).filter(
-      (t) => t.mobile === input.mobile && (t.status === "waiting" || t.status === "serving") && (input.source === "guest" || t.source !== "guest"),
-    );
-    // a logged-in patient may take as many as they like, the same name too; others: one per family member
-    if (input.source === "online" || canAddFamily(open.map((t) => t.name), input.name)) {
-      r = await call(null);
-      family = true;
-    }
+    r = await call(null);
+    family = true;
   }
   if (!r.ok) return { ok: false, error: r.error };
   const token = r.token as TokenRow;
@@ -250,6 +256,11 @@ async function takeNextSlot(c: ClinicRow, d: DoctorRow, input: Omit<IssueInput, 
     const plan = await nextSlot(d, day, leadMin, await tokensOfDoctorDay(d.id, day));
     if (!plan) return { ok: false as const, error: "NO_SLOT" };
     r = await issueToken(c, d, { ...input, day, slotAt: plan.from });
+    if (r.ok) {
+      // a problem here never loses the booking
+      await setAutoTime(r.token.id).catch(() => undefined);
+      r.token.auto_time = true;
+    }
     if (r.ok || r.error !== "SLOT_TAKEN") break;
   }
   return r;
@@ -283,6 +294,15 @@ export async function bookWalkIn(
     if (r.ok) {
       await setQueueTs(r.token.id, new Date(last + 1000).toISOString());
       await setWaitlist(r.token.id);
+      // its own numbers: W1, W2 … (tried again if two are added in the same moment)
+      for (let i = 0; i < 3; i++) {
+        const n = nextWaitNumber(await tokensOfDoctorDay(d.id, day));
+        if (await setTokenNumber(r.token.id, n).then(() => true, () => false)) {
+          r.token.number = n;
+          break;
+        }
+      }
+      r.token.waitlist = true;
     }
     return r;
   }
@@ -348,7 +368,8 @@ export async function setBreak(c: ClinicRow, d: DoctorRow, plan: BreakPlan, reas
   await updateDoctor(d.id, { break_from: plan.from, break_until: plan.until, break_reason: reason });
   const until = istParts(plan.until).time;
   later(async () => {
-    const next = waitingOrder(await tokensOfDoctorDay(d.id, todayIST())).slice(0, NOTIFY_NEXT);
+    const end = new Date(plan.until).getTime();
+    const next = waitingOrder(await tokensOfDoctorDay(d.id, todayIST())).filter((t) => breakConcerns(t, end)).slice(0, NOTIFY_NEXT);
     for (const t of next) await notify(c, d, t, "break", undefined, { until, mins: plan.minutes });
   });
 }
@@ -358,7 +379,7 @@ export async function endBreak(c: ClinicRow, d: DoctorRow): Promise<boolean> {
   if (!breakMinutesLeft(d, Date.now())) return false;
   await updateDoctor(d.id, { break_from: null, break_until: null, break_reason: null });
   later(async () => {
-    const next = waitingOrder(await tokensOfDoctorDay(d.id, todayIST())).slice(0, NOTIFY_NEXT);
+    const next = waitingOrder(await tokensOfDoctorDay(d.id, todayIST())).filter((t) => breakConcerns(t, Date.now())).slice(0, NOTIFY_NEXT);
     for (const t of next) await notify(c, d, t, "resume");
   });
   return true;

@@ -1,21 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reminderDue } from "./reminder.ts";
+import { breakConcerns, pickedOwnTime, reminderDue } from "./reminder.ts";
 
-const t = { status: "waiting", mobile: "9000000001", slot_at: "2026-12-31T17:00:00+05:30", created_at: "2026-12-28T10:00:00+05:30" };
+const t = { status: "waiting", mobile: "9000000001", slot_at: "2026-12-31T20:30:00+05:30", created_at: "2026-12-28T10:00:00+05:30", auto_time: false };
 const at = (s: string) => new Date(s).getTime();
 
-test("reminds on the day of the visit, from 6 in the morning until the slot", () => {
-  assert.equal(reminderDue(t, at("2026-12-30T12:00:00+05:30")), false);
-  assert.equal(reminderDue(t, at("2026-12-31T05:59:00+05:30")), false);
-  assert.equal(reminderDue(t, at("2026-12-31T06:00:00+05:30")), true);
-  assert.equal(reminderDue(t, at("2026-12-31T17:00:00+05:30")), false);
+test("reminds in the hour before the booked time", () => {
+  assert.equal(reminderDue(t, at("2026-12-31T06:00:00+05:30")), false);
+  assert.equal(reminderDue(t, at("2026-12-31T19:29:00+05:30")), false);
+  assert.equal(reminderDue(t, at("2026-12-31T19:30:00+05:30")), true);
+  assert.equal(reminderDue(t, at("2026-12-31T20:29:00+05:30")), true);
+  assert.equal(reminderDue(t, at("2026-12-31T20:30:00+05:30")), false);
 });
 
-test("no reminder for a same-day, early-slot, cancelled or numberless booking", () => {
-  const now = at("2026-12-31T13:00:00+05:30");
-  assert.equal(reminderDue({ ...t, created_at: "2026-12-31T08:00:00+05:30" }, now), false);
-  assert.equal(reminderDue({ ...t, slot_at: "2026-12-31T04:00:00+05:30", created_at: "2026-12-30T23:30:00+05:30" }, at("2026-12-31T01:00:00+05:30")), false);
+test("no reminder when booked inside the hour, given by the system, cancelled or without a number", () => {
+  const now = at("2026-12-31T20:00:00+05:30");
+  assert.equal(reminderDue({ ...t, created_at: "2026-12-31T19:45:00+05:30" }, now), false);
+  assert.equal(reminderDue({ ...t, created_at: "2026-12-31T09:00:00+05:30" }, now), true);
+  assert.equal(reminderDue({ ...t, auto_time: true }, now), false);
   assert.equal(reminderDue({ ...t, status: "cancelled" }, now), false);
   assert.equal(reminderDue({ ...t, mobile: null }, now), false);
+  assert.equal(reminderDue({ ...t, slot_at: null }, now), false);
+});
+
+test("only a time the patient picked counts as their own; a far one is not told about a break", () => {
+  assert.equal(pickedOwnTime(t), true);
+  assert.equal(pickedOwnTime({ ...t, auto_time: true }), false);
+  assert.equal(pickedOwnTime({ slot_at: t.slot_at }), false);
+  assert.equal(breakConcerns(t, at("2026-12-31T18:00:00+05:30")), false);
+  assert.equal(breakConcerns(t, at("2026-12-31T20:00:00+05:30")), true);
+  assert.equal(breakConcerns({ ...t, auto_time: true }, at("2026-12-31T18:00:00+05:30")), true);
 });

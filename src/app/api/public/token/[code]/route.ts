@@ -1,3 +1,4 @@
+import { demoToken } from "@/lib/demoTokens";
 import { dbEnabled, getClinic, getDoctor, tokenByCode, tokensOfDoctorDay } from "@/lib/db";
 import { clientIp, fail, json } from "@/lib/http";
 import { allow } from "@/lib/rateLimit";
@@ -10,6 +11,8 @@ import { buildTokenView } from "@/lib/views";
 export async function GET(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   if (!allow("pt:" + clientIp(req), 120)) return fail("RATE_LIMITED", 429);
+  const demo = demoToken(code, todayIST()); // never in production
+  if (demo) return json(demo);
   if (!dbEnabled()) return fail("NO_DB", 503);
   if (!isCode(code)) return fail("NOT_FOUND", 404);
   const t = await tokenByCode(code);

@@ -1,4 +1,6 @@
 // "New booking" and "booking cancelled" push for the owner, the doctor who was booked and the nurses who handle that doctor. Each can switch it off.
+import { tokenNo } from "./numbering.ts";
+import { to12 } from "./time12.ts";
 import { after } from "next/server";
 import { deleteSub, staffOfClinic, subsOfMobile, type StaffRow } from "./db.ts";
 import { pushConfigured, sendPush } from "./push.ts";
@@ -11,8 +13,8 @@ type StaffNews = "booked" | "cancelled";
 
 async function alertStaff(c: ClinicRow, d: DoctorRow, t: TokenRow, by: string | null, what: StaffNews): Promise<void> {
   const staff: StaffRow[] = await staffOfClinic(c.id);
-  const when = t.slot_at ? `${dmy(t.day)}, ${istParts(t.slot_at).time}` : dmy(t.day);
-  const payload = { title: `${what === "booked" ? "New booking" : "Booking cancelled"}: token ${t.number}`, body: `${t.name} · ${d.name} · ${when}`, url: `/clinic/${c.id}`, tag: `staff-${what}-t${t.id}` };
+  const when = t.slot_at ? `${dmy(t.day)}, ${to12(istParts(t.slot_at).time)}` : dmy(t.day);
+  const payload = { title: `${what === "booked" ? "New booking" : "Booking cancelled"}: token ${tokenNo(t.number)}`, body: `${t.name} · ${d.name} · ${when}`, url: `/clinic/${c.id}`, tag: `staff-${what}-t${t.id}` };
   for (const s of staffToAlert(staff, d.id, by)) {
     for (const sub of await subsOfMobile(s.mobile)) {
       if ((await sendPush(sub, payload)) === "gone") await deleteSub(sub.endpoint);

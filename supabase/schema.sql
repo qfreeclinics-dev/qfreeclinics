@@ -543,5 +543,10 @@ alter table tokens add column if not exists cancel_reason text;
 -- the desk's waiting list: an extra patient with no time, called after everybody in the line
 alter table tokens add column if not exists waitlist boolean not null default false;
 
+-- true: the patient picked no time, the system gave the slot (their page shows the live time)
+alter table tokens add column if not exists auto_time boolean not null default false;
+-- set once, so the "1 hour before your time" reminder is never sent twice
+alter table tokens add column if not exists reminder_sent_at timestamptz;
+
 -- v2.21: doctors and nurses can switch off the "new booking" push
 alter table clinic_staff add column if not exists notify boolean not null default true;

@@ -1,4 +1,6 @@
 "use client";
+import { tokenNo } from "@/lib/numbering";
+import { to12 } from "@/lib/time12";
 import DateInput from "./DateInput";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -33,6 +35,7 @@ export default function Schedule({ id }: { id: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
+  const [onWa, setOnWa] = useState(true); // the typed mobile has WhatsApp
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,8 @@ export default function Schedule({ id }: { id: string }) {
       setName("");
       setMobile("");
       setOkMsg(t("booked"));
-      setLast({ number: r.data.number, name: r.data.name, mobile: r.data.mobile, link: r.data.link, doctor: doctors.find((x) => x.id === did)?.name ?? "", slotTime: at.slice(11, 16) });
+      setLast({ number: r.data.number, name: r.data.name, mobile: r.data.mobile, link: r.data.link, doctor: doctors.find((x) => x.id === did)?.name ?? "", slotTime: at.slice(11, 16), whatsapp: onWa });
+      setOnWa(true);
     } else setMsg(err(r.error));
     void load();
   }
@@ -117,10 +121,10 @@ export default function Schedule({ id }: { id: string }) {
             {data.slots.map((s) => (
               <li key={s.at} className="slot">
                 <div className="item">
-                  <b className="stime">{s.time}</b>
+                  <b className="stime">{to12(s.time)}</b>
                   {s.booking ? (
                     <div className="who">
-                      <b>#{s.booking.number} {s.booking.name}</b>
+                      <b>#{tokenNo(s.booking.number)} {s.booking.name}</b>
                       <small>{s.booking.mobile ?? t("noMobile")} · {t("tk_" + s.booking.status)}</small>
                     </div>
                   ) : s.free ? (
@@ -139,8 +143,9 @@ export default function Schedule({ id }: { id: string }) {
                       <label>{t("name")}<input autoFocus value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required /></label>
                       <label>{t("mobile")}<input inputMode="numeric" value={mobile} onChange={(e) => setMobile(mobileInput(e.target.value))} minLength={10}  required /></label>
                     </div>
+                    <label className="check wa-same"><input type="checkbox" checked={onWa} onChange={(e) => setOnWa(e.target.checked)} /><span>{t("sameWa")}</span></label>
                     <p className="hint">{t("accountHint")}</p>
-                    <button className="btn full" disabled={busy}>{t("bookSlot")} {s.time}</button>
+                    <button className="btn full" disabled={busy}>{t("bookSlot")} {to12(s.time)}</button>
                   </form>
                 )}
               </li>
@@ -152,7 +157,7 @@ export default function Schedule({ id }: { id: string }) {
               <h2>{t("otherBookings")}</h2>
               <ul className="list">
                 {data.orphans.map((o) => (
-                  <li key={o.id} className="item"><b className="stime">{o.time}</b><div className="who"><b>#{o.number} {o.name}</b><small>{o.mobile ?? ""} · {t("tk_" + o.status)}</small></div>{o.mobile && <a className="round" href={`tel:${o.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}</li>
+                  <li key={o.id} className="item"><b className="stime">{to12(o.time)}</b><div className="who"><b>#{o.number} {o.name}</b><small>{o.mobile ?? ""} · {t("tk_" + o.status)}</small></div>{o.mobile && <a className="round" href={`tel:${o.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}</li>
                 ))}
               </ul>
             </>
