@@ -1,8 +1,12 @@
 import { cached } from "@/lib/cache";
+import { pausedOn } from "@/lib/pause";
+import type { TokenRow } from "@/lib/types";
 import { closedDaysOf, dbEnabled, doctorsOfClinic, getClinicBySlug, hoursOfDoctors, tokensOfClinicDay } from "@/lib/db";
 import { clientIp, fail, json } from "@/lib/http";
 import { allow } from "@/lib/rateLimit";
 import { extraCount } from "@/lib/extra";
+import { slotsLeft } from "@/lib/slotsLeft";
+import { countsToLimit } from "@/lib/queue";
 import { clinicExtras } from "@/lib/extrasOps";
 import { refreshTimes, tvConfig } from "@/lib/settingsOps";
 import { addDays, todayIST } from "@/lib/time";
@@ -33,7 +37,9 @@ async function loadView(slug: string) {
   const extras = await clinicExtras(c.id);
   for (const v of view.doctors) {
     const d = doctors.find((x) => x.id === v.id)!;
-    v.full = (by[v.id] ?? []).filter((t) => t.status !== "cancelled").length >= d.max_per_day + extraCount(extras.slots?.[v.id] ?? [], day);
+    v.onlinePaused = pausedOn(extras.paused?.[v.id], day).online;
+    v.left = await slotsLeft(d, (by[v.id] ?? []) as TokenRow[], extras.slots?.[v.id] ?? [], day);
+    v.full = (by[v.id] ?? []).filter(countsToLimit).length >= d.max_per_day + extraCount(extras.slots?.[v.id] ?? [], day);
   }
   const listed = [extras.specialities, ...view.doctors.map((v) => v.speciality)].flatMap((s) => (s ?? "").split(","));
   const specialities = [...new Map(listed.map((s) => s.trim()).filter(Boolean).map((s) => [s.toLowerCase(), s])).values()];

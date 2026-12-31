@@ -201,3 +201,11 @@ export const newTokenCode = () => randomString(12, "abcdefghjkmnpqrstuvwxyz23456
 
 /** The short code in a clinic's link, e.g. https://site/c/k7m2xq. Random, so links cannot be guessed. */
 export const newClinicCode = () => randomString(6);
+
+/** What a mobile box keeps while typing or pasting: digits only, never more than 10. "+91" and a leading 0 are dropped. */
+export function mobileInput(v: string): string {
+  let d = v.replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+}

@@ -129,11 +129,17 @@ export interface DoctorView {
   /** false when the doctor is inactive (over the plan limit) or the clinic is not accepting. */
   accepting: boolean;
   full: boolean;
+  /** Tokens that can still be booked today; null or absent = no session today. */
+  left?: number | null;
+  /** the clinic has stopped today's online tokens for a while */
+  onlinePaused?: boolean;
   /** 0 = no profile picture; the image is /api/public/doctor/<id>/photo?v=<photoVersion>. */
   photoVersion: number;
   /** A short break running or planned today: from/until as HH:MM, minutes still to come, optional reason. null = none. */
   shortBreak: { from: string; until: string; minutes: number; active: boolean; reason: string | null } | null;
   serving: number | null;
+  /** the one inside now is an extra patient, sent in between the booked ones */
+  servingExtra: boolean;
   waiting: number;
   next: number[];
   estWaitNew: number;
@@ -190,6 +196,7 @@ export interface TokenView {
   /** The average comes from today's real visits, not from the clinic setting. */
   avgActual: boolean;
   serving: number | null;
+  servingExtra: boolean;
   /** true for a booking made without login */
   guest: boolean;
   /** the viewer is logged in as the patient: may cancel and move the turn back */
@@ -209,6 +216,7 @@ export interface StaffTokenView {
   name: string;
   mobile: string | null;
   source: TokenSource;
+  extra: boolean;
   slotTime: string | null;
   status: TokenStatus;
   waitingMinutes: number;
@@ -218,6 +226,8 @@ export interface StaffTokenView {
 export interface StaffView {
   extras?: { appName: string; specialities: string };
   slotsLeft?: number | null;
+  /** today's tokens stopped for this doctor */
+  paused?: { online: boolean; walkin: boolean };
   tvOn?: boolean;
   /** seconds between refreshes, set by the super admin */
   refreshSec?: number;

@@ -9,6 +9,19 @@ export function rememberClinic(slug: string): void {
   } catch {
     /* storage blocked */
   }
+  void keepBrand(slug);
+}
+
+/** The clinic's name and logo, for the opening screen of the installed app (which shows before anything is loaded). */
+async function keepBrand(slug: string): Promise<void> {
+  const r = await api<{ name: string; appName?: string; logoVersion: number }>(`/api/public/clinic/${slug}`);
+  if (!r.ok) return;
+  const logo = r.data.logoVersion > 0 ? `/api/public/clinic/${slug}/logo?v=${r.data.logoVersion}` : "";
+  try {
+    localStorage.setItem("ct_brand", JSON.stringify({ name: r.data.appName || r.data.name, logo }));
+  } catch {
+    /* storage blocked */
+  }
 }
 
 export function homeClinic(): string | null {

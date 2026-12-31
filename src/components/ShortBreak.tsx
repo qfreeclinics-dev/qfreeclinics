@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
-import { Card, Msg, useErr } from "./ui";
+import { Msg, useErr } from "./ui";
 import { breakActive, breakMinutesLeft } from "@/lib/brk";
 import { istParts } from "@/lib/slots";
 import type { DoctorRow } from "@/lib/types";
@@ -22,6 +22,7 @@ export default function ShortBreak({ clinicId, doctor, onChange }: { clinicId: s
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const now = Date.now();
   const left = breakMinutesLeft(doctor, now);
   const running = breakActive(doctor, now);
@@ -32,6 +33,7 @@ export default function ShortBreak({ clinicId, doctor, onChange }: { clinicId: s
     setBusy(false);
     if (!r.ok) return setMsg(err(r.error));
     setOkMsg(t("breakStarted"));
+    setOpen(false);
     setTo(""); setFrom(""); setReason("");
     onChange();
   }
@@ -46,13 +48,19 @@ export default function ShortBreak({ clinicId, doctor, onChange }: { clinicId: s
   }
 
   return (
-    <Card title={"☎ " + t("shortBreak")}>
+    <div className="extra">
       {left > 0 && doctor.break_from && doctor.break_until ? (
         <>
           <p><b>{running ? t("breakRunning") : t("breakPlanned")}</b>: {istParts(doctor.break_from).time} – {istParts(doctor.break_until).time} ({t("nMin", { n: left })})</p>
           {doctor.break_reason && <p className="hint">{doctor.break_reason}</p>}
           <button className="btn ghost full" disabled={busy} onClick={end}>{running ? t("endBreakNow") : t("cancelBreak")}</button>
         </>
+      ) : !open ? (
+        <button type="button" className="action" onClick={() => { setOpen(true); setOkMsg(null); }}>
+          <i aria-hidden="true">☕</i>
+          <span><b>{t("shortBreak")}</b><small>{t("shortBreakSub")}</small></span>
+          <em aria-hidden="true">›</em>
+        </button>
       ) : (
         <>
           <p className="hint">{t("shortBreakHint")}</p>
@@ -65,10 +73,11 @@ export default function ShortBreak({ clinicId, doctor, onChange }: { clinicId: s
           </div>
           <label>{t("breakReason")}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={80} placeholder={t("breakReasonEx")} /></label>
           <button className="btn full" data-check disabled={busy} onClick={start}>{t("startBreak")}</button>
+          <button type="button" className="btn sm ghost full" onClick={() => setOpen(false)}>{t("finishBack")}</button>
         </>
       )}
       <Msg text={msg} />
       <Msg text={okMsg} ok />
-    </Card>
+    </div>
   );
 }

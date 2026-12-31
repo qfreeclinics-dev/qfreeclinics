@@ -11,6 +11,10 @@ export interface QTok {
   called_at: string | null;
   finished_at: string | null;
   mobile?: string | null;
+  slot_at?: string | null;
+  source?: string;
+  /** Added by the desk with "Add to waiting list". */
+  waitlist?: boolean;
   n5_sent_at?: string | null;
   n3_sent_at?: string | null;
   n1_sent_at?: string | null;
@@ -22,9 +26,18 @@ const byLine = (a: QTok, b: QTok) => {
   return d !== 0 ? d : a.id - b.id;
 };
 
-/** Waiting patients in the order they will be called. */
+/**
+ * An extra patient, on the waiting list: the desk said so. Without that mark (a database not updated yet),
+ * a walk-in with no time on a day that runs on booked times.
+ */
+export const isExtra = (t: QTok, today: QTok[]) => t.waitlist === true || (t.source === "walkin" && !t.slot_at && today.some((x) => x.slot_at));
+
+/** Does this token use up one of the day's tokens? Cancelled ones do not, and the waiting list is over and above the limit. */
+export const countsToLimit = (t: QTok) => t.status !== "cancelled" && !t.waitlist;
+
+/** Waiting patients in the order they will be called: the line first, then the waiting list (extra patients). */
 export function waitingOrder<T extends QTok>(tokens: T[]): T[] {
-  return tokens.filter((t) => t.status === "waiting").sort(byLine);
+  return tokens.filter((t) => t.status === "waiting").sort((a, b) => Number(isExtra(a, tokens)) - Number(isExtra(b, tokens)) || byLine(a, b));
 }
 
 export function servingToken<T extends QTok>(tokens: T[]): T | null {

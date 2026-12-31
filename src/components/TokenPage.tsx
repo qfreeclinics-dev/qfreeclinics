@@ -91,7 +91,7 @@ export default function TokenPage({ code }: { code: string }) {
           <div className="stats">
             <div><b>{data.ahead ?? "–"}</b><span>{t("peopleAhead")}</span></div>
             <div><b>{data.estWait !== null ? `~${duration(data.estWait)}` : "–"}</b><span>{t("minWait")}</span></div>
-            <div><b>{data.serving ?? "–"}</b><span>{t("nowServing")}</span></div>
+            <div><b>{data.serving ?? "–"}</b><span>{t("nowServing")}{data.servingExtra ? ` · ${t("extraPill")}` : ""}</span></div>
           </div>
         )}
         {s === "waiting" && data.isToday && data.etaTime && data.estWait !== null && data.estWait > 0 && (

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanMobile, cleanName, isCode, isSlug, makeSlug, newClinicCode, newTokenCode, parseClinic, parseDoctor } from "./validate.ts";
+import { cleanMobile, cleanName, isCode, isSlug, makeSlug, newClinicCode, newTokenCode, parseClinic, parseDoctor, mobileInput } from "./validate.ts";
 
 test("mobile numbers", () => {
   assert.equal(cleanMobile("98765 43210"), "9876543210");
@@ -75,4 +75,11 @@ test("slugs and codes", () => {
   const c = newTokenCode();
   assert.ok(isCode(c), c);
   assert.ok(!isCode("short"));
+});
+
+test("a mobile box never holds more than 10 digits", () => {
+  assert.equal(mobileInput("98765432109999"), "9876543210");
+  assert.equal(mobileInput("+91 98765 43210"), "9876543210");
+  assert.equal(mobileInput("098765-43210"), "9876543210");
+  assert.equal(mobileInput("9a8 7"), "987");
 });

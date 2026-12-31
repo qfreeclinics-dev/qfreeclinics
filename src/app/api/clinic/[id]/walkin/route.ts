@@ -6,7 +6,7 @@ import { istParts } from "@/lib/slots";
 import { todayIST } from "@/lib/time";
 import { cleanMobile, cleanName } from "@/lib/validate";
 
-const STATUS: Record<string, number> = { NOT_FOUND: 404, NOT_ACTIVE: 403, EXPIRED: 403, NOT_STARTED: 403, CLOSED: 409, NO_SLOT: 409, SLOT_TAKEN: 409, FULL: 409, ALREADY: 409, DOCTOR_INACTIVE: 403 };
+const STATUS: Record<string, number> = { NOT_FOUND: 404, NOT_ACTIVE: 403, EXPIRED: 403, NOT_STARTED: 403, CLOSED: 409, NO_SLOT: 409, SLOT_TAKEN: 409, FULL: 409, PAUSED: 409, ALREADY: 409, DOCTOR_INACTIVE: 403 };
 
 /** A patient standing at the desk: the next free slot today. `extra: true` adds them to the end of the line even when the day is full or the queue is closed (the doctor is staying longer). */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {

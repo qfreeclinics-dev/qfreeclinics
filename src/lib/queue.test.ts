@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { delayMinutes, hasActualAverage, aheadOf, avgServiceMinutes, estimateWaitMinutes, levelFor, uncoveredDoctors, pickAlerts, summarize, waitingOrder, type QTok } from "./queue.ts";
+import { delayMinutes, hasActualAverage, aheadOf, avgServiceMinutes, estimateWaitMinutes, levelFor, uncoveredDoctors, pickAlerts, summarize, waitingOrder, type QTok, isExtra, countsToLimit } from "./queue.ts";
 
 const T0 = Date.parse("2026-01-05T10:00:00Z");
 const ts = (min: number) => new Date(T0 + min * 60000).toISOString();
@@ -118,4 +118,30 @@ test("real average needs 3 finished visits", () => {
   assert.equal(hasActualAverage([mk(1, 12), mk(2, 14)]), false);
   assert.equal(hasActualAverage([mk(1, 12), mk(2, 14), mk(3, 13)]), true);
   assert.equal(avgServiceMinutes([mk(1, 12), mk(2, 14), mk(3, 13)], 8), 13);
+});
+
+test("a desk patient without a time is extra only on a day of booked times", () => {
+  const t = (source: string, slot_at: string | null) => ({ id: 1, number: 1, status: "waiting" as const, queue_ts: "2026-01-09T04:00:00Z", called_at: null, finished_at: null, source, slot_at });
+  const booked = t("online", "2026-01-09T04:00:00Z");
+  assert.equal(isExtra(t("walkin", null), [booked]), true);
+  assert.equal(isExtra(t("walkin", "2026-01-09T04:10:00Z"), [booked]), false);
+  assert.equal(isExtra(t("online", null), [booked]), false);
+  assert.equal(isExtra(t("walkin", null), [t("walkin", null)]), false);
+});
+
+test("the line is called before the waiting list, even if the extra patient came earlier", () => {
+  const t = (id: number, source: string, slot_at: string | null, queue_ts: string) => ({ id, number: id, status: "waiting" as const, queue_ts, called_at: null, finished_at: null, source, slot_at });
+  const extra = t(43, "walkin", null, "2026-01-09T01:00:00Z");
+  const booked = t(1, "walkin", "2026-01-09T03:30:00Z", "2026-01-09T03:30:00Z");
+  assert.deepEqual(waitingOrder([extra, booked]).map((x) => x.id), [1, 43]);
+});
+
+test("a marked patient is on the waiting list even when nobody has a booked time", () => {
+  const t = { id: 1, number: 1, status: "waiting" as const, queue_ts: "2026-01-09T01:00:00Z", called_at: null, finished_at: null, source: "walkin", slot_at: null, waitlist: true };
+  assert.equal(isExtra(t, [t]), true);
+});
+
+test("the waiting list does not use up the day's tokens", () => {
+  const t = (status: "waiting" | "cancelled", waitlist: boolean) => ({ id: 1, number: 1, status, queue_ts: "2026-01-09T01:00:00Z", called_at: null, finished_at: null, waitlist });
+  assert.deepEqual([t("waiting", false), t("waiting", true), t("cancelled", false)].map(countsToLimit), [true, false, false]);
 });

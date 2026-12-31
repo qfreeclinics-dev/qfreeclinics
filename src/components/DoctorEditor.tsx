@@ -13,6 +13,7 @@ import DoctorPhoto from "./DoctorPhoto";
 import { dayKind, weekdayOf } from "@/lib/slots";
 import { addDays } from "@/lib/time";
 import type { DayRow, DoctorRow, HourRow } from "@/lib/types";
+import { mobileInput } from "@/lib/validate";
 
 type Win = { start: string; end: string };
 const cut = (t: string) => t.slice(0, 5);
@@ -142,7 +143,7 @@ export default function DoctorEditor({ id, did }: { id: string; did: string }) {
           </div>
           <label>{t("f_languages")}<input value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} maxLength={60} placeholder="Tamil, English" /></label>
           <label>{t("f_about")}<textarea rows={4} value={f.about} onChange={(e) => setF({ ...f, about: e.target.value })} maxLength={300} /></label>
-          {!self && <label>{t("f_doctor_mobile")}<input inputMode="numeric" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} maxLength={14} /></label>}
+          {!self && <label>{t("f_doctor_mobile")}<input inputMode="numeric" value={f.mobile} onChange={(e) => setF({ ...f, mobile: mobileInput(e.target.value) })} /></label>}
           {!self && <p className="hint">{t("doctorLoginHint")}</p>}
           <div className="two">
             <label>{t("f_consult_minutes")}<input inputMode="numeric" value={f.consult} onChange={(e) => setF({ ...f, consult: e.target.value })} /></label>

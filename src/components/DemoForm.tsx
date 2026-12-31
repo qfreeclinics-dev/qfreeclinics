@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Msg, useErr } from "./ui";
+import { mobileInput } from "@/lib/validate";
 
 /** Home page: a clinic leaves its mobile number and we call back. */
 export default function DemoForm() {
@@ -28,7 +29,7 @@ export default function DemoForm() {
     <form className="lp-code" onSubmit={send}>
       <label>
         {t("lp_demoAsk")}
-        <input type="tel" inputMode="numeric" autoComplete="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder={t("mobile")} minLength={10} maxLength={14} required />
+        <input type="tel" inputMode="numeric" autoComplete="tel" value={mobile} onChange={(e) => setMobile(mobileInput(e.target.value))} placeholder={t("mobile")} minLength={10}  required />
       </label>
       <button className="btn big" type="submit" disabled={busy}>{t("lp_demoBtn")}</button>
       <Msg text={msg} />

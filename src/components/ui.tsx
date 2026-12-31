@@ -61,7 +61,7 @@ export function useErr() {
   return (code: string | null): string | null => (code ? t("e_" + code) : null);
 }
 
-export type SkeletonKind = "list" | "lines" | "queue" | "admin" | "form" | "token" | "stats" | "calendar" | "poster" | "slots";
+export type SkeletonKind = "list" | "lines" | "queue" | "desk" | "admin" | "form" | "token" | "stats" | "calendar" | "poster" | "slots";
 
 const many = (n: number, el: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => el(i));
 const box = (cls: string, key?: number) => <span key={key} className={"skelbox " + cls} />;
@@ -84,6 +84,18 @@ export function Skeleton({ rows = 3, kind = "list" }: { rows?: number; kind?: Sk
         <div className="skelgrid three">{many(3, (i) => box("chip", i))}</div>
         {card(<>{box("lbl mid")}{box("num mid")}{box("field")}</>)}
         {many(3, row)}
+      </>
+    ),
+    // the desk under the doctor tabs: add patient, now serving, the list
+    desk: () => (
+      <>
+        {card(<>{box("title")}<div className="skelgrid two">{many(2, field)}</div>{box("field")}{box("field")}</>)}
+        <div className="skelcard dark">
+          {box("lbl")}
+          <div className="skelline">{box("round")}<span className="skelcol">{box("")}{box("short")}</span></div>
+          {box("field")}
+        </div>
+        {card(<>{box("field")}{many(3, (i) => <div key={i} className="skelline">{box("sq")}<span className="skelcol">{box("")}{box("short")}</span></div>)}</>)}
       </>
     ),
     admin: () => (

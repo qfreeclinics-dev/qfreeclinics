@@ -1,11 +1,9 @@
 import { clinicAccess, pickDoctor } from "@/lib/access";
-import { daysOfDoctor, doctorsOfClinic, hoursOfDoctor, tokensOfDoctorDay } from "@/lib/db";
+import { pausedOn } from "@/lib/pause";
+import { slotsLeft } from "@/lib/slotsLeft";
+import { closeOldDays, doctorsOfClinic, tokensOfDoctorDay } from "@/lib/db";
 import { cached } from "@/lib/cache";
-import { extraCount, extraWindows } from "@/lib/extra";
 import { clinicExtras } from "@/lib/extrasOps";
-import { dayKind, slotsFor, windowsFor } from "@/lib/slots";
-import type { DoctorRow, TokenRow } from "@/lib/types";
-import type { ExtraSlots } from "@/lib/extra";
 import { appUrl, json } from "@/lib/http";
 import { refreshTimes, tvConfig } from "@/lib/settingsOps";
 import { todayIST } from "@/lib/time";
@@ -16,6 +14,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const a = await clinicAccess(req, id);
   if (!a.ok) return a.res;
   const day = todayIST();
+  // the first time the desk is opened on a new day (asked once an hour at most)
+  await cached(`olddays:${a.clinic.id}:${day}`, 3_600_000, () => closeOldDays(a.clinic.id, day));
   // A doctor-login sees only their own queue, a nurse only the doctors she handles.
   const doctors = (await doctorsOfClinic(a.clinic.id)).filter((x) => (a.doctorId === null || x.id === a.doctorId) && (!a.allowed || a.allowed.includes(x.id)));
   const want = new URL(req.url).searchParams.get("doctor");
@@ -27,18 +27,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     refreshSec: (await refreshTimes()).staff,
     tvOn: (await tvConfig(a.clinic.id)).on,
     extras: { appName: extras.appName ?? "", specialities: extras.specialities ?? "" },
+    paused: pausedOn(d ? extras.paused?.[d.id] : undefined, day),
     slotsLeft: d ? await slotsLeft(d, tokens, extras.slots?.[d.id] ?? [], day) : null,
   });
-}
-
-/** Tokens that can still be booked today. null when the doctor has no session today. */
-async function slotsLeft(d: DoctorRow, tokens: TokenRow[], extra: ExtraSlots[], day: string): Promise<number | null> {
-  // the timetable rarely changes and this screen asks often
-  const [hours, days] = await cached(`hours:${d.id}:${day}`, 60_000, () => Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day)]));
-  const windows = [...windowsFor(day, hours, days), ...extraWindows(extra, day)];
-  if (!d.active || dayKind(day, hours, days) === "leave" || !windows.length) return null;
-  const live = tokens.filter((t) => t.status !== "cancelled");
-  const booked = live.flatMap((t) => (t.slot_at ? [t.slot_at] : []));
-  const free = slotsFor(day, d.consult_minutes, windows, booked, Date.now()).filter((s) => s.free).length;
-  return Math.max(0, Math.min(free, d.max_per_day + extraCount(extra, day) - live.length));
 }

@@ -9,7 +9,6 @@ import { api } from "./client";
 import ContactFields from "./ContactFields";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr, Skeleton } from "./ui";
-import LogoutButton from "./LogoutButton";
 import type { StaffView } from "@/lib/types";
 
 const OwnerBilling = dynamic(() => import("./BillingView").then((m) => m.OwnerBilling), { loading: () => <Skeleton kind="lines" rows={2} /> });
@@ -59,7 +58,7 @@ export default function Settings({ id }: { id: string }) {
   const c = view.clinic;
 
   return (
-    <Page title={t("settings")} tabs={id} back={`/clinic/${id}`} right={<LogoutButton slug={c.slug} />}>
+    <Page title={t("settings")} tabs={id} back={`/clinic/${id}`}>
       <Card title={t("patientLink")}>
         <p className="link">{c.link}</p>
         <button className="btn ghost full" onClick={() => navigator.clipboard?.writeText(c.link)}>{t("copyLink")}</button>

@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
+import { logoutHome } from "./home";
+import StaffAlerts from "./StaffAlerts";
 
 interface Me { isSuper?: boolean; clinics?: { id: number; role: string }[] }
 let cache: Me | null = null; // /api/me once per page load
@@ -14,15 +16,10 @@ const I = (d: ReactNode) => (
 const ICON = {
   queue: I(<><path d="M4 6h16M4 12h16M4 18h10" /></>),
   book: I(<><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /></>),
-  doctors: I(<><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-4 3-6 7-6s7 2 7 6" /></>),
-  nurses: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.5 2.5-5.5 6-5.5M16 11v6M13 14h6" /></>),
-  stats: I(<><path d="M5 20V10M12 20V4M19 20v-7" /></>),
-  settings: I(<><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></>),
-  leave: I(<><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 5v3M6 8l1.5 1.5M18 8l-1.5 1.5" /></>),
-  mine: I(<><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M8 14l3 3 5-6" /></>),
+  more: I(<><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>),
 };
 
-/** Bottom tab bar for the clinic's own screens, like a phone app. The tabs depend on the role. */
+/** Bottom bar of the clinic's own screens: the queue, the appointments, and everything else under "More" (by role). */
 export default function StaffTabs({ id }: { id: string }) {
   const { t } = useApp();
   const path = usePathname() ?? "";
@@ -47,24 +44,60 @@ export default function StaffTabs({ id }: { id: string }) {
     if (role !== "owner") return;
     void api<{ pending: number }>(`/api/clinic/${id}/leave`).then((r) => r.ok && setWaiting(r.data.pending));
   }, [role, id, path]);
+  const router = useRouter();
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const [clinic, setClinic] = useState<{ slug: string; tv: boolean } | null>(null);
+  // the clinic's address (for logout) and whether it has a TV screen
+  useEffect(() => {
+    if (!open) return;
+    void api<{ clinic: { slug: string }; tvOn?: boolean }>(`/api/clinic/${id}/queue`).then((r) => r.ok && setClinic({ slug: r.data.clinic.slug, tv: Boolean(r.data.tvOn) }));
+  }, [open, id]);
   if (!role) return null;
   const base = `/clinic/${id}`;
-  const tabs: [string, string, string, keyof typeof ICON][] =
-    role === "owner"
-      ? [[base, t("tab_queue"), "q", "queue"], [`${base}/schedule`, t("appointments"), "s", "book"], [`${base}/doctors`, t("doctors"), "d", "doctors"], [`${base}/nurses`, t("nursesTitle"), "n", "nurses"], [`${base}/stats`, t("stats"), "t", "stats"], [`${base}/leave`, t("leaveTab"), "l", "leave"]]
-      : role === "doctor"
-        ? [[base, t("tab_queue"), "q", "queue"], [`${base}/schedule`, t("appointments"), "s", "book"], [doc ? `${base}/doctors/${doc}` : base, t("tab_mine"), "m", "mine"], [`${base}/leave`, t("leaveTab"), "l", "leave"]]
-        : [[base, t("tab_queue"), "q", "queue"], [`${base}/schedule`, t("appointments"), "s", "book"], [`${base}/leave`, t("leaveTab"), "l", "leave"]];
+  const links: [string, string][] = [
+    ...(role === "owner" ? [[`${base}/doctors`, t("doctors")], [`${base}/nurses`, t("nursesTitle")], [`${base}/stats`, t("stats")]] as [string, string][] : []),
+    ...(role === "doctor" && doc ? [[`${base}/doctors/${doc}`, t("tab_mine")]] as [string, string][] : []),
+    [`${base}/leave`, t("leaveTab")],
+    [`${base}/qr`, t("qrPoster")],
+    ...(role === "owner" ? [[`${base}/settings`, t("settings")]] as [string, string][] : []),
+  ];
   const active = (href: string) => (href === base ? path === base : path === href || path.startsWith(href + "/"));
+  const close = () => {
+    sheet.current?.close();
+    setOpen(false);
+  };
   return (
-    <nav className="tabbar" aria-label="Clinic">
-      {tabs.map(([href, label, k, icon]) => (
-        <Link key={k} href={href} className={active(href) ? "on" : ""} aria-current={active(href) ? "page" : undefined}>
-          {ICON[icon]}
-          <span>{label}</span>
-          {k === "l" && waiting > 0 && <em className="badge">{waiting}</em>}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <nav className="tabbar" aria-label="Clinic">
+        {([[base, t("tab_queue"), "queue"], [`${base}/schedule`, t("appointments"), "book"]] as const).map(([href, label, icon]) => (
+          <Link key={href} href={href} className={active(href) ? "on" : ""} aria-current={active(href) ? "page" : undefined}>
+            {ICON[icon]}
+            <span>{label}</span>
+          </Link>
+        ))}
+        <button type="button" className={links.some(([href]) => active(href)) ? "on" : ""} aria-haspopup="dialog" onClick={() => { setOpen(true); sheet.current?.showModal(); }}>
+          {ICON.more}
+          <span>{t("more")}</span>
+          {waiting > 0 && <em className="badge">{waiting}</em>}
+        </button>
+      </nav>
+      <dialog ref={sheet} className="sheet" aria-label={t("more")} onClose={() => setOpen(false)} onClick={(e) => e.target === sheet.current && close()}>
+        <div className="sheet-in">
+          <div className="sheet-head">
+            <b>{t("more")}</b>
+            <button type="button" className="x" aria-label={t("close")} onClick={close}>✕</button>
+          </div>
+          <nav className="sheet-links">
+            {links.map(([href, label]) => (
+              <Link key={href} href={href} onClick={close}>{label}<span>{href.endsWith("/leave") && waiting > 0 ? `(${waiting}) ` : ""}›</span></Link>
+            ))}
+            {clinic?.tv && <a href={`/display/${clinic.slug}`} target="_blank" rel="noreferrer">{t("tvOpen")}<span>›</span></a>}
+            {clinic && <button type="button" className="danger" onClick={async () => router.replace(await logoutHome(clinic.slug))}>{t("logout")}<span>›</span></button>}
+          </nav>
+          {open && <StaffAlerts clinicId={id} row />}
+        </div>
+      </dialog>
+    </>
   );
 }

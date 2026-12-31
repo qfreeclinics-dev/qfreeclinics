@@ -1,6 +1,7 @@
 // Tiny Supabase REST client (no SDK). Server side only: it uses the secret / service role key.
 import type { QTok } from "./queue.ts";
 import { joinPincode, splitPincode } from "./pincode.ts";
+import { todayIST } from "./time.ts";
 import type { PaymentRow } from "./billing.ts";
 import type { LeaveRow, LeaveStatus } from "./leave.ts";
 import type { ClinicRow, DayRow, DoctorRow, Gender, HourRow, TokenRow } from "./types.ts";
@@ -106,7 +107,8 @@ async function hasColumn(table: string, column: string): Promise<boolean> {
   return found.has(k);
 }
 const staffCols = async () => STAFF_COLS + ((await hasColumn("clinic_staff", "gender")) ? ",gender" : "") + ((await hasColumn("clinic_staff", "notify")) ? ",notify" : "");
-const tokenCols = async () => ((await hasColumn("tokens", "cancel_reason")) ? TOKEN_COLS + ",cancel_reason" : TOKEN_COLS);
+const waitCol = async () => ((await hasColumn("tokens", "waitlist")) ? ",waitlist" : "");
+const tokenCols = async () => TOKEN_COLS + ((await hasColumn("tokens", "cancel_reason")) ? ",cancel_reason" : "") + (await waitCol());
 async function doctorRow(row: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!("gender" in row) || (await hasColumn("doctors", "gender"))) return row;
   const { gender: _, ...other } = row;
@@ -285,9 +287,21 @@ export async function enforceLimits(clinicId: number): Promise<{ inactiveDoctors
 }
 
 // ---------- doctors and their calendar ----------
+/**
+ * "Closed" is only for the day "Finish for today" was pressed, and that day carries a leave entry.
+ * A doctor still closed on a day without one is opened again, so nobody has to remember to do it.
+ */
+async function openedForToday(d: DoctorRow): Promise<DoctorRow> {
+  if (d.queue_state === "open") return d;
+  const today = todayIST();
+  if ((await daysOfDoctor(d.id, today, today)).some((x) => x.kind === "leave")) return d;
+  await updateDoctor(d.id, { queue_state: "open" });
+  return { ...d, queue_state: "open" };
+}
+
 export async function doctorsOfClinic(clinicId: number): Promise<DoctorRow[]> {
   const res = await rest(`doctors?clinic_id=eq.${clinicId}&deleted_at=is.null&order=created_at.asc,id.asc`);
-  return (await res.json()) as DoctorRow[];
+  return Promise.all(((await res.json()) as DoctorRow[]).map(openedForToday));
 }
 
 /** Doctors the owner removed, newest first. Their tokens and history are kept (and billed). */
@@ -298,7 +312,8 @@ export async function removedDoctorsOfClinic(clinicId: number): Promise<DoctorRo
 
 export async function getDoctor(clinicId: number, id: number): Promise<DoctorRow | null> {
   const res = await rest(`doctors?id=eq.${id}&clinic_id=eq.${clinicId}&deleted_at=is.null&limit=1`);
-  return ((await res.json()) as DoctorRow[])[0] ?? null;
+  const d = ((await res.json()) as DoctorRow[])[0];
+  return d ? openedForToday(d) : null;
 }
 
 export async function insertDoctor(row: Record<string, unknown>): Promise<DoctorRow> {
@@ -345,7 +360,7 @@ export async function tokensOfDoctorDay(doctorId: number, day: string): Promise<
 /** Today's line of a whole clinic (all doctors), only what the public clinic page counts. No patient details. */
 export async function tokensOfClinicDay(clinicId: number, day: string): Promise<(QTok & { doctor_id: number })[]> {
   // paged, because the database gives at most 1000 rows at a time
-  return pagedAll<QTok & { doctor_id: number }>(`tokens?clinic_id=eq.${clinicId}&day=eq.${day}&select=id,doctor_id,number,status,queue_ts,called_at,finished_at&order=id.asc`);
+  return pagedAll<QTok & { doctor_id: number }>(`tokens?clinic_id=eq.${clinicId}&day=eq.${day}&select=id,doctor_id,number,status,queue_ts,called_at,finished_at,slot_at,source${await waitCol()}&order=id.asc`);
 }
 
 /** Tokens of a clinic over a range of days (for the owner's stats). Only the columns the stats need. */
@@ -403,6 +418,25 @@ type SentColumn = "issued_sent_at" | "n5_sent_at" | "n3_sent_at" | "n1_sent_at" 
 /** Moves a token's place in the line. */
 export async function setQueueTs(tokenId: number, queue_ts: string): Promise<void> {
   await rest(`tokens?id=eq.${tokenId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ queue_ts }) });
+}
+
+/** Puts a token on the desk's waiting list. */
+export async function setWaitlist(tokenId: number): Promise<void> {
+  if (!(await hasColumn("tokens", "waitlist"))) return;
+  await rest(`tokens?id=eq.${tokenId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ waitlist: true }) });
+}
+
+/**
+ * Ends what was left open on earlier days: whoever was still waiting or had not come is cancelled, and whoever was
+ * inside counts as seen. Written straight to the table, so nobody gets a message or a notification about an old day.
+ */
+export async function closeOldDays(clinicId: number, today: string): Promise<void> {
+  const old = `tokens?clinic_id=eq.${clinicId}&day=lt.${today}`;
+  const now = new Date().toISOString();
+  const patch = (status: string, set: string) =>
+    rest(`${old}&status=${status}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: set, finished_at: now }) });
+  await patch("in.(waiting,skipped)", "cancelled");
+  await patch("eq.serving", "done");
 }
 
 export async function setStaffGender(clinicId: number, mobile: string, gender: string): Promise<void> {
@@ -524,7 +558,8 @@ export async function openTokensOn(doctorId: number, day: string): Promise<Token
 
 export async function doctorById(id: number): Promise<DoctorRow | null> {
   const res = await rest(`doctors?id=eq.${id}&deleted_at=is.null&limit=1`);
-  return ((await res.json()) as DoctorRow[])[0] ?? null;
+  const d = ((await res.json()) as DoctorRow[])[0];
+  return d ? openedForToday(d) : null;
 }
 
 // ---------- leave requests ----------

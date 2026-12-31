@@ -9,7 +9,7 @@ import { enablePush, pushActive } from "./pushClient";
  * Alerts of an owner, doctor or nurse. First the phone has to allow notifications (leave messages come through that),
  * then the "new booking" ones can be switched off and on. Renders nothing for the super admin.
  */
-export default function StaffAlerts({ clinicId }: { clinicId: string | number }) {
+export default function StaffAlerts({ clinicId, onlyAsk, row }: { clinicId: string | number; onlyAsk?: boolean; row?: boolean }) {
   const { t } = useApp();
   const [phone, setPhone] = useState<boolean | null>(null); // null = not known yet, or nothing to show
   const [bookings, setBookings] = useState(true);
@@ -39,7 +39,21 @@ export default function StaffAlerts({ clinicId }: { clinicId: string | number })
     else setMsg(t("push_error"));
   }
 
-  if (phone === null) return null;
+  if (phone === null || (onlyAsk && phone)) return null;
+  // inside the "More" sheet: one row like the other actions, with an on/off switch once the phone allows it
+  if (row) {
+    return (
+      <>
+        <button type="button" className="action" role={phone ? "switch" : undefined} aria-checked={phone ? bookings : undefined} onClick={() => void (phone ? turn(!bookings) : allow())}>
+          <i aria-hidden="true">🔔</i>
+          <span><b>{t(phone ? "alertsBookings" : "pushEnable")}</b><small>{t(phone ? (bookings ? "alertsOnSub" : "alertsOffSub") : "alertsAskSub")}</small></span>
+          {phone ? <u className={bookings ? "switch on" : "switch"} aria-hidden="true" /> : <em aria-hidden="true">›</em>}
+        </button>
+        {msg && <p className="err">{msg}</p>}
+      </>
+    );
+  }
+
   return (
     <Card tone={phone ? undefined : "info"}>
       <p>🔔 {t(!phone ? "staffAlertsAsk" : bookings ? "staffAlertsOn" : "staffAlertsOff")}</p>

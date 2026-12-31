@@ -10,6 +10,7 @@ import TokenShare, { type Issued } from "./TokenShare";
 import type { StaffView } from "@/lib/types";
 import { STAFF_BOOK_DAYS } from "@/lib/leave";
 import { addDays } from "@/lib/time";
+import { mobileInput } from "@/lib/validate";
 
 interface Booking { id: number; number: number; name: string; mobile: string | null; status: string; source: string }
 interface Slot { time: string; at: string; free: boolean; booking: Booking | null }
@@ -136,7 +137,7 @@ export default function Schedule({ id }: { id: string }) {
                   <form onSubmit={(e) => book(e, s.at)} className="inline">
                     <div className="two">
                       <label>{t("name")}<input autoFocus value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required /></label>
-                      <label>{t("mobile")}<input inputMode="numeric" value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} maxLength={14} required /></label>
+                      <label>{t("mobile")}<input inputMode="numeric" value={mobile} onChange={(e) => setMobile(mobileInput(e.target.value))} minLength={10}  required /></label>
                     </div>
                     <p className="hint">{t("accountHint")}</p>
                     <button className="btn full" disabled={busy}>{t("bookSlot")} {s.time}</button>

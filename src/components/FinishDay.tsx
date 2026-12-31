@@ -32,7 +32,11 @@ export default function FinishDay({ clinicId, doctorId, doctor, waiting, onDone 
     <Card>
       <Msg text={ok} ok />
       {!open ? (
-        <button type="button" className="btn full ghost danger" onClick={() => { setOpen(true); setOk(null); }}>{t("finishDay")}</button>
+        <button type="button" className="action danger" onClick={() => { setOpen(true); setOk(null); }}>
+          <i aria-hidden="true">⏹</i>
+          <span><b>{t("finishDay")}</b><small>{t("finishSub")}</small></span>
+          <em aria-hidden="true">›</em>
+        </button>
       ) : (
         <>
           <p className="hint">{t("finishHint")}</p>

@@ -2,6 +2,7 @@
 import { cached, forget } from "./cache.ts";
 import { readSetting, writeSetting } from "./db.ts";
 import type { ExtraSlots } from "./extra.ts";
+import { pausedOn, type Pause } from "./pause.ts";
 
 export interface ClinicExtras {
   /** Name under the icon when the clinic page is installed. Empty = clinic name. */
@@ -12,6 +13,8 @@ export interface ClinicExtras {
   directBooking?: boolean;
   /** Extra tokens by doctor id. */
   slots?: Record<string, ExtraSlots[]>;
+  /** Today's tokens stopped for a while, by doctor id. */
+  paused?: Record<string, Pause>;
 }
 
 const key = (clinicId: number) => `clinic-${clinicId}`;
@@ -26,3 +29,5 @@ export async function changeExtras(clinicId: number, change: (x: ClinicExtras) =
 }
 
 export const doctorExtra = async (clinicId: number, doctorId: number): Promise<ExtraSlots[]> => (await clinicExtras(clinicId)).slots?.[doctorId] ?? [];
+
+export const doctorPaused = async (clinicId: number, doctorId: number, day: string) => pausedOn((await clinicExtras(clinicId)).paused?.[doctorId], day);

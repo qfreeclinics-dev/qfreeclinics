@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import type { ReactNode } from "react";
 import { AppProvider } from "@/components/AppProvider";
+import AppShell from "@/components/AppShell";
+import { SPLASH_SCRIPT } from "@/lib/splash";
 
 export const metadata: Metadata = {
   title: "QFree Clinics",
@@ -21,9 +23,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
         <AppProvider>{children}</AppProvider>
+        <AppShell />
       </body>
     </html>
   );

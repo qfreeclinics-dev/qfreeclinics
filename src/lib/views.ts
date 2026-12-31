@@ -1,5 +1,5 @@
 // Turns database rows into the small objects the screens need. Pure functions, so they can be tested.
-import { aheadOf, avgServiceMinutes, delayMinutes, estimateWaitMinutes, hasActualAverage, servingToken, summarize, waitingOrder, type QTok } from "./queue.ts";
+import { aheadOf, avgServiceMinutes, delayMinutes, estimateWaitMinutes, hasActualAverage, isExtra, servingToken, summarize, waitingOrder, type QTok } from "./queue.ts";
 import { isLive } from "./plan.ts";
 import { shownNumber } from "./numbering.ts";
 import { breakActive, breakMinutesLeft } from "./brk.ts";
@@ -40,6 +40,7 @@ export function buildDoctorView(c: ClinicRow, d: DoctorRow, tokens: QTok[], day:
     full: s.issued >= d.max_per_day,
     photoVersion: d.photo_version ?? 0,
     serving: s.serving,
+    servingExtra: tokens.some((t) => t.status === "serving" && isExtra(t, tokens)),
     waiting: s.waiting,
     next: waitingOrder(tokens).slice(0, 5).map((t) => t.number),
     estWaitNew: estimateWaitMinutes(s.waiting, avg, s.serving !== null, brk?.minutes ?? 0),
@@ -109,6 +110,7 @@ export function buildTokenView(c: ClinicRow, d: DoctorRow, todays: QTok[], token
     earlyMin,
     avgActual: hasActualAverage(live),
     serving: serving ? serving.number : null,
+    servingExtra: serving !== null && isExtra(serving, live),
     guest: token.source === "guest",
     canManage: viewerMobile !== null && token.mobile === viewerMobile,
     avgMinutes: avg,
@@ -136,6 +138,7 @@ export function buildStaffView(
     name: t.name,
     mobile: t.mobile,
     source: t.source,
+    extra: isExtra(t, tokens),
     slotTime: t.slot_at ? istParts(t.slot_at).time : null,
     status: t.status,
     waitingMinutes: minutesSince(t.queue_ts, nowMs),

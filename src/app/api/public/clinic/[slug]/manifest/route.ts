@@ -29,7 +29,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
     start_url: `/c/${slug}?home=1`,
     scope: "/",
     display: "standalone",
-    background_color: "#f4f8f8",
+    background_color: "#0d5c63",
     theme_color: "#0d5c63",
     icons,
   };

@@ -53,6 +53,7 @@ export default function Display({ slug }: { slug: string }) {
           <section key={d.id} className="tvcard">
             <p className="lab">{d.name}{d.speciality ? ` · ${d.speciality}` : ""}</p>
             <div className="tvnum">{d.state === "closed" ? "–" : d.serving ?? "–"}</div>
+            {d.state !== "closed" && d.servingExtra && <p className="lab">{t("extraPill")}</p>}
             <div className="tvnext">
               {d.state !== "open" ? <em>{t("state_" + d.state)}</em> : d.next.length ? d.next.map((n) => <span key={n}>{n}</span>) : <em>{t("nobodyWaiting")}</em>}
             </div>

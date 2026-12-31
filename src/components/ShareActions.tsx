@@ -5,6 +5,7 @@ import { ownerWhatsApp } from "./ownerMessage";
 import { downloadQr } from "./shareQr";
 import { Msg } from "./ui";
 import { cleanMobile } from "@/lib/validate";
+import { mobileInput } from "@/lib/validate";
 
 /** navigator.clipboard exists only on https, so an older way is used elsewhere (or when it refuses). */
 async function copy(text: string): Promise<boolean> {
@@ -30,7 +31,7 @@ export default function ShareActions({ name, link, ownerMobile }: { name: string
       {ownerMobile && (
         <a className="btn full wa" href={ownerWhatsApp(t, name, link, ownerMobile)} target="_blank" rel="noreferrer">{t("waToOwner")}</a>
       )}
-      <label>{t("sendNumber")}<input type="tel" inputMode="numeric" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={14} /></label>
+      <label>{t("sendNumber")}<input type="tel" inputMode="numeric" value={number} onChange={(e) => setNumber(mobileInput(e.target.value))} /></label>
       {mobile ? (
         <a className="btn full wa" href={`https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">{t("sendOnWa")}</a>
       ) : (

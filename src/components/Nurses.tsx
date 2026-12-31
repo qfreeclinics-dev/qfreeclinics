@@ -7,6 +7,7 @@ import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr, Skeleton } from "./ui";
 import { ask } from "./ask";
 import type { StaffView } from "@/lib/types";
+import { mobileInput } from "@/lib/validate";
 
 interface Staff { mobile: string; name: string | null; role: "owner" | "nurse" | "doctor"; active: boolean; doctor_ids: number[] | null; gender?: string | null }
 interface Doc { id: number; name: string }
@@ -26,7 +27,7 @@ export default function Nurses({ id }: { id: string }) {
   const [sName, setSName] = useState("");
   const [sMobile, setSMobile] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  const [gender, setGender] = useState("");
+  const [gender, setGender] = useState("female");
   const [editGender, setEditGender] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -61,7 +62,7 @@ export default function Nurses({ id }: { id: string }) {
     if (r.ok) {
       setSName("");
       setSMobile("");
-      setGender("");
+      setGender("female");
       setAllDocs(true);
       setPick([]);
       void loadStaff();
@@ -91,7 +92,7 @@ export default function Nurses({ id }: { id: string }) {
     setMsg(null);
     setRenaming(n.mobile);
     setEditName(n.name ?? "");
-    setEditGender(n.gender ?? "");
+    setEditGender(n.gender ?? "female");
   }
 
   async function saveDetails(e: FormEvent, mobile: string) {
@@ -124,66 +125,84 @@ export default function Nurses({ id }: { id: string }) {
   if (view.role !== "owner" && view.role !== "super") return <Page title={t("nursesTitle")} tabs={id} back={`/clinic/${id}`}><Card><p>{t("ownerOnly")}</p></Card></Page>;
   const nurses = staff.filter((s) => s.role === "nurse");
   const full = nurses.length >= maxN;
+  const doctorNames = (n: Staff) => (n.doctor_ids ? docs.filter((d) => n.doctor_ids?.includes(d.id)).map((d) => d.name) : [t("allDoctors")]);
+
+  // one box per nurse: who they are, their doctors, then what can be done
   const nurseRow = (s: (typeof nurses)[number]) => (
-            <li className="item" key={s.mobile}>
-              <div className="who">
-                <b>{s.name || s.mobile}</b>
-                <small>{s.mobile}{s.gender ? ` · ${t("g_" + s.gender)}` : ""}</small>
-                <small>{s.doctor_ids ? docs.filter((d) => s.doctor_ids?.includes(d.id)).map((d) => d.name).join(", ") || "-" : t("allDoctors")}</small>
-                {editing === s.mobile && (
-                  <>
-                    {assignBox}
-                    <div className="two">
-                      <button className="btn sm" onClick={() => saveAssign(s.mobile)}>{t("save")}</button>
-                      <button className="btn sm ghost" onClick={() => setEditing(null)}>{t("cancel")}</button>
-                    </div>
-                  </>
-                )}
-                {renaming === s.mobile && (
-                  <form onSubmit={(e) => saveDetails(e, s.mobile)}>
-                    <label>{t("name")}<input value={editName} onChange={(e) => setEditName(e.target.value)} minLength={2} maxLength={40} /></label>
-                    <GenderSelect value={editGender} onChange={setEditGender} />
-                    <Msg text={msg} />
-                    <div className="two">
-                      <button className="btn sm">{t("save")}</button>
-                      <button type="button" className="btn sm ghost" onClick={() => setRenaming(null)}>{t("cancel")}</button>
-                    </div>
-                  </form>
-                )}
-              </div>
-              {!s.active && <span className="pill suspended">{t("inactive")}</span>}
-              {renaming !== s.mobile && <button className="btn sm ghost" onClick={() => startRename(s)} aria-label={t("edit")} title={t("edit")}>✎</button>}
-              {editing !== s.mobile && <button className="btn sm ghost" onClick={() => startEdit(s)}>{t("assign")}</button>}
-              <button className="btn sm ghost" onClick={() => removeNurse(s.mobile)}>✕</button>
-            </li>
+    <li className="qrow" key={s.mobile}>
+      <div className="qtop">
+        <div className="avatar" aria-hidden="true">{(s.name || "N").trim().slice(0, 1).toUpperCase()}</div>
+        <div className="who">
+          <b>{s.name || s.mobile}</b>
+          <small><a href={`tel:${s.mobile}`}>📞 {s.mobile}</a>{s.gender ? ` · ${t("g_" + s.gender)}` : ""}</small>
+        </div>
+        {!s.active && <span className="pill suspended">{t("inactive")}</span>}
+      </div>
+      <div className="chips">{doctorNames(s).map((n) => <span className="pill" key={n}>🩺 {n}</span>)}</div>
+
+      {editing === s.mobile ? (
+        <div className="panel">
+          <b>{t("nurseDoctors")}</b>
+          {assignBox}
+          <Msg text={msg} />
+          <div className="two">
+            <button className="btn sm" onClick={() => saveAssign(s.mobile)}>{t("save")}</button>
+            <button className="btn sm ghost" onClick={() => setEditing(null)}>{t("cancel")}</button>
+          </div>
+        </div>
+      ) : renaming === s.mobile ? (
+        <form className="panel" onSubmit={(e) => saveDetails(e, s.mobile)}>
+          <label>{t("name")}<input value={editName} onChange={(e) => setEditName(e.target.value)} minLength={2} maxLength={40} /></label>
+          <GenderSelect value={editGender} onChange={setEditGender} />
+          <Msg text={msg} />
+          <div className="two">
+            <button className="btn sm">{t("save")}</button>
+            <button type="button" className="btn sm ghost" onClick={() => setRenaming(null)}>{t("cancel")}</button>
+          </div>
+        </form>
+      ) : (
+        <div className="qacts">
+          <button className="btn sm ghost" onClick={() => startRename(s)}>✎ {t("edit")}</button>
+          <button className="btn sm ghost" onClick={() => startEdit(s)}>🩺 {t("assign")}</button>
+          <button className="btn sm ghost danger" onClick={() => removeNurse(s.mobile)}>✕ {t("nurseRemove")}</button>
+        </div>
+      )}
+    </li>
   );
 
+  const active = nurses.filter((n) => n.active);
+  const inactive = nurses.filter((n) => !n.active);
   return (
     <Page title={t("nursesTitle")} tabs={id} back={`/clinic/${id}`}>
-      <Card title={t("nursesTitle")}>
-        <p><b>{t("nursesUsed", { n: nurses.filter((s) => s.active).length, m: maxN })}</b></p>
-        <ul className="list">
-          {nurses.filter((s) => s.active).map(nurseRow)}
-        </ul>
-        {nurses.some((s) => !s.active) && (
+      <Card title={t("nursesUsed", { n: active.length, m: maxN })}>
+        {uncovered.length > 0 && <p className="hint warn">{t("noNurseFor", { names: uncovered.map((d) => d.name).join(", ") })}</p>}
+        {active.length ? <ul className="list">{active.map(nurseRow)}</ul> : <p className="muted">{t("noNursesAdded")}</p>}
+        {inactive.length > 0 && (
           <>
             <h2>{t("removedNurses")}</h2>
-            <ul className="list">{nurses.filter((s) => !s.active).map(nurseRow)}</ul>
+            <ul className="list">{inactive.map(nurseRow)}</ul>
             <p className="hint">{t("inactiveNurseHint")}</p>
           </>
         )}
-        {uncovered.length > 0 && <p className="hint warn">{t("noNurseFor", { names: uncovered.map((d) => d.name).join(", ") })}</p>}
+      </Card>
+
+      <Card title={t("addNurse")}>
         {full ? (
           <p className="hint">{t("limitFullHint")}</p>
         ) : (
           <form onSubmit={addNurse}>
-            <div className="two">
-              <label>{t("name")}<input value={sName} onChange={(e) => setSName(e.target.value)} maxLength={40} /></label>
-              <label>{t("mobile")}<input required inputMode="numeric" value={sMobile} onChange={(e) => setSMobile(e.target.value)} minLength={10} maxLength={14} /></label>
-            </div>
+            <label>{t("name")}<input value={sName} onChange={(e) => setSName(e.target.value)} maxLength={40} /></label>
+            <label>{t("mobile")}<input required inputMode="numeric" value={sMobile} onChange={(e) => setSMobile(mobileInput(e.target.value))} minLength={10} /></label>
             <GenderSelect value={gender} onChange={setGender} />
-            {editing === null && assignBox}
-            <button className="btn ghost full">{t("addNurse")}</button>
+            {/* the same tick boxes are used above while a nurse's doctors are being changed */}
+            {editing === null && (
+              <div className="panel">
+                <b>{t("nurseDoctors")}</b>
+                {assignBox}
+              </div>
+            )}
+            {editing === null && renaming === null && <Msg text={msg} />}
+            <button className="btn full">{t("addNurse")}</button>
           </form>
         )}
         <p className="hint">{t("nurseHint")}</p>

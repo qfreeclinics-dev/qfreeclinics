@@ -13,8 +13,19 @@ export const extraWindows = (list: ExtraSlots[], day: string): Window[] =>
 
 export const extraCount = (list: ExtraSlots[], day: string): number => list.reduce((n, x) => (x.day === day ? n + x.count : n), 0);
 
-/** The new block starts after the day's last window, or now (rounded up to 5 minutes) if that is later. null when it would pass midnight. */
-export function planExtra(day: string, windows: Window[], nowMinutes: number, count: number, step: number): ExtraSlots | null {
-  const from = Math.max(Math.ceil((nowMinutes + 1) / 5) * 5, ...windows.map((w) => w.end));
-  return from + count * step > 24 * 60 - 1 ? null : { day, from: fmt(from), count, step };
+/**
+ * `count` new times that carry on after the last token of the day, `step` (the doctor's usual gap) apart; never in
+ * between the booked ones. If that is already past, they start from now with 5 minutes of notice.
+ * A time the day already has is stepped over. Each one is its own block. null when they would pass midnight.
+ */
+export function planExtra(day: string, windows: Window[], taken: number[], nowMinutes: number, count: number, step: number): ExtraSlots[] | null {
+  const used = new Set(taken);
+  for (const w of windows) for (let m = w.start; m + (w.step ?? step) <= w.end; m += w.step ?? step) used.add(m);
+  const out: ExtraSlots[] = [];
+  const afterLast = taken.length ? Math.max(...taken) + step : 0;
+  for (let m = Math.max(afterLast, Math.ceil((nowMinutes + 5) / 5) * 5); out.length < count; m += step) {
+    if (m + step > 24 * 60 - 1) return null;
+    if (!used.has(m)) out.push({ day, from: fmt(m), count: 1, step });
+  }
+  return out;
 }

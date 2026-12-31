@@ -14,6 +14,7 @@ import TvSettings from "./TvSettings";
 import { STATES } from "@/lib/places";
 import type { ClinicRow } from "@/lib/types";
 import type { ClinicState } from "@/lib/plan";
+import { mobileInput } from "@/lib/validate";
 
 const ClinicShare = dynamic(() => import("./ClinicShare"), { loading: () => <Skeleton kind="lines" rows={1} /> });
 const LogoUpload = dynamic(() => import("./LogoUpload"), { loading: () => <Skeleton kind="lines" rows={1} /> });
@@ -112,7 +113,7 @@ export default function AdminClinic({ id }: { id: string }) {
 
           <Card title={t("changeOwner")}>
             <p className="hint">{t("changeOwnerHint")}</p>
-            <label>{t("ownerMobile")}<input required inputMode="numeric" value={owner} onChange={(e) => setOwner(e.target.value)} minLength={10} maxLength={14} /></label>
+            <label>{t("ownerMobile")}<input required inputMode="numeric" value={owner} onChange={(e) => setOwner(mobileInput(e.target.value))} minLength={10} /></label>
             <button className="btn full" data-check disabled={owner === c.owner_mobile} onClick={async () => (await ask(t("confirmOwner", { a: c.owner_mobile, b: owner }), { yes: t("changeOwner") })) && post({ ownerMobile: owner }, t("ownerChanged"))}>{t("changeOwner")}</button>
           </Card>
 

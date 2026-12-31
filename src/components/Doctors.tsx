@@ -7,6 +7,7 @@ import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr } from "./ui";
 import type { DoctorRow } from "@/lib/types";
+import { mobileInput } from "@/lib/validate";
 
 export default function Doctors({ id }: { id: string }) {
   const { t } = useApp();
@@ -81,7 +82,7 @@ export default function Doctors({ id }: { id: string }) {
             </div>
             <label>{t("f_languages")}<input value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} maxLength={60} placeholder="Tamil, English" /></label>
             <label>{t("f_about")}<textarea rows={4} value={f.about} onChange={(e) => setF({ ...f, about: e.target.value })} maxLength={300} /></label>
-            <label>{t("f_doctor_mobile")}<input inputMode="numeric" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} maxLength={14} /></label>
+            <label>{t("f_doctor_mobile")}<input inputMode="numeric" value={f.mobile} onChange={(e) => setF({ ...f, mobile: mobileInput(e.target.value) })} /></label>
             <p className="hint">{t("doctorLoginHint")}</p>
             <div className="two">
               <label>{t("f_consult_minutes")}<input inputMode="numeric" value={f.consult} onChange={(e) => setF({ ...f, consult: e.target.value })} /></label>

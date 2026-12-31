@@ -540,5 +540,8 @@ alter table doctors add column if not exists gender text;
 alter table clinic_staff add column if not exists gender text;
 alter table tokens add column if not exists cancel_reason text;
 
+-- the desk's waiting list: an extra patient with no time, called after everybody in the line
+alter table tokens add column if not exists waitlist boolean not null default false;
+
 -- v2.21: doctors and nurses can switch off the "new booking" push
 alter table clinic_staff add column if not exists notify boolean not null default true;

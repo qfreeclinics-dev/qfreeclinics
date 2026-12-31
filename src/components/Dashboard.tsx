@@ -10,11 +10,12 @@ import { rememberClinic } from "./home";
 import { duration } from "@/lib/duration";
 import { Card, Msg, Page, useErr, Skeleton } from "./ui";
 import { ask } from "./ask";
-import LogoutButton from "./LogoutButton";
 import StaffAlerts from "./StaffAlerts";
+import { breakMinutesLeft } from "@/lib/brk";
 import ShortBreak from "./ShortBreak";
 import TokenShare, { type Issued } from "./TokenShare";
 import type { QueueState, StaffTokenView, StaffView } from "@/lib/types";
+import { mobileInput } from "@/lib/validate";
 
 export default function Dashboard({ id }: { id: string }) {
   const { t } = useApp();
@@ -30,14 +31,18 @@ export default function Dashboard({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [wName, setWName] = useState("");
   const [needExtra, setNeedExtra] = useState(false);
-  const [extraOpen, setExtraOpen] = useState(false);
   const [forPatients, setForPatients] = useState(false);
   const walkinForm = useRef<HTMLFormElement>(null);
-  const extraBox = useRef<HTMLDialogElement>(null);
+  const menu = useRef<HTMLDialogElement>(null);
+  const times = useRef<HTMLDialogElement>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  // a success message goes away by itself
   useEffect(() => {
-    const box = extraBox.current;
-    if (extraOpen && box && !box.open) box.showModal();
-  }, [extraOpen]);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const [picked, setPicked] = useState<"line" | "wait" | "absent" | null>(null);
   const [wMobile, setWMobile] = useState("");
   const [last, setLast] = useState<Issued | null>(null);
 
@@ -52,15 +57,24 @@ export default function Dashboard({ id }: { id: string }) {
   if (!data) {
     return (
       <Page title={t("dashboard")} tabs={id} back="/clinic">
-        {error && error !== "LOGIN_REQUIRED" ? <Msg text={err(error)} /> : <Skeleton kind="queue" />}
+        {error && error !== "LOGIN_REQUIRED" ? <Msg text={err(error)} /> : <Skeleton kind="desk" />}
       </Page>
     );
   }
 
   const c = data.clinic;
+  const extras = data.waiting.filter((w) => w.extra);
+  const booked = data.waiting.filter((w) => !w.extra);
   const d = data.doctor;
+  // another doctor was tapped and their line has not arrived yet: what we hold is still the old doctor's
+  const switching = sel !== null && d?.id !== sel;
+  // until somebody picks a tab: the line, or the waiting list when only that one has people
+  const tab = picked ?? (!booked.length && extras.length ? "wait" : "line");
+  const shown = tab === "line" ? booked : tab === "wait" ? extras : data.skipped;
   const owner = data.role === "owner" || data.role === "super";
   const active = c.status === "active" && Boolean(d?.active);
+  const onBreak = Boolean(d && breakMinutesLeft(d, Date.now()) > 0);
+  const paused = data.paused ?? { online: false, walkin: false };
 
   async function act(action: string, tokenId?: number) {
     if (!d) return;
@@ -70,6 +84,13 @@ export default function Dashboard({ id }: { id: string }) {
     setBusy(false);
     if (!r.ok) setMsg(err(r.error));
     reload();
+  }
+
+  async function changeState(state: QueueState) {
+    if (!d || d.queue_state === state) return;
+    if (!(await ask(t("confirmState", { doctor: d.name, state: t("state_" + state) }) + " " + t("stateHint_" + state)))) return;
+    menu.current?.close();
+    await setState(state);
   }
 
   async function setState(state: QueueState) {
@@ -92,54 +113,118 @@ export default function Dashboard({ id }: { id: string }) {
       setLast({ number: r.data.number, name: r.data.name ?? wName, mobile: r.data.mobile ?? null, link: r.data.link ?? "", doctor: d.name, slotTime: r.data.slotTime ?? null });
       setWName("");
       setWMobile("");
-      setExtraOpen(false);
     } else {
       setMsg(err(r.error));
-      if (r.error === "FULL" || r.error === "CLOSED" || r.error === "NO_SLOT") { setNeedExtra(true); setExtraOpen(true); }
+      if (r.error === "FULL" || r.error === "CLOSED" || r.error === "NO_SLOT") setNeedExtra(true);
     }
     reload();
   }
 
-  const row = (w: StaffTokenView, kind: "waiting" | "skipped") => (
-    <li className="qrow" key={w.id}>
+  async function pause(kind: "online" | "walkin", on: boolean) {
+    if (!d) return;
+    if (on && !(await ask(t(kind === "online" ? "confirmPauseOnline" : "confirmPauseWalkin", { doctor: d.name })))) return;
+    setMsg(null);
+    menu.current?.close();
+    const r = await api(`/api/clinic/${id}/pause`, "POST", { doctorId: d.id, kind, on });
+    if (!r.ok) setMsg(err(r.error));
+    reload();
+  }
+
+  const cancel = async (w: StaffTokenView, kind: "waiting" | "skipped") =>
+    (await ask(t(kind === "skipped" ? "confirmDeleteSkipped" : "confirmCancel", { n: w.number, name: w.name }), { yes: t("askCancelToken"), danger: true })) && act("cancel", w.id);
+
+  // line and waiting list look the same: the buttons get their own row, so the name stays readable
+  const lineRow = (w: StaffTokenView) => (
+    <li className="qrow qline under" key={w.id}>
       <div className="qtop">
         <div className="tk">{w.number}</div>
         <div className="who">
           <b>{w.name}</b>
-          <small>{w.mobile ?? t("noMobile")} · {t("waitedMin", { n: duration(w.waitingMinutes) })}</small>
-          {w.slotTime && <span className="pill">🕒 {w.slotTime}</span>}
-          {w.source === "walkin" && <span className="pill">{t("walkin")}</span>}
+          {(w.slotTime || w.waitingMinutes > 0) && <small>{[w.slotTime && `🕒 ${w.slotTime}`, w.waitingMinutes > 0 && t("waitedMin", { n: duration(w.waitingMinutes) })].filter(Boolean).join(" · ")}</small>}
         </div>
         {w.mobile && <a className="round" href={`tel:${w.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}
       </div>
       <div className="qacts">
-        <button className="btn sm" disabled={busy} onClick={() => act("call", w.id)}>{kind === "skipped" ? t("callNow") : t("call")}</button>
-        {kind === "waiting" ? (
-          <button className="btn sm ghost" disabled={busy} onClick={() => act("skip", w.id)}>{t("skip")}</button>
-        ) : (
-          <button className="btn sm ghost" disabled={busy} onClick={() => act("requeue", w.id)}>{t("requeue")}</button>
-        )}
-        <button className="btn sm ghost danger" disabled={busy} onClick={async () => (await ask(t(kind === "skipped" ? "confirmDeleteSkipped" : "confirmCancel", { n: w.number, name: w.name }), { yes: t("askCancelToken"), danger: true })) && act("cancel", w.id)}>{kind === "skipped" ? t("deleteSkipped") : t("removeFromLine")}</button>
+        <button className="btn sm" disabled={busy} onClick={() => act("call", w.id)}>{t(w.extra ? "sendInNow" : "call")}</button>
+        <button className="btn sm" disabled={busy} onClick={() => act("skip", w.id)}>{t("noShow")}</button>
+        <button className="btn sm ghost danger" disabled={busy} onClick={() => void cancel(w, "waiting")}>{t("removeFromLine")}</button>
+      </div>
+    </li>
+  );
+
+  // same design as the line; "Arrived" puts them next, "Send in now" takes them straight in
+  const skippedRow = (w: StaffTokenView) => (
+    <li className="qrow qline under" key={w.id}>
+      <div className="qtop">
+        <div className="tk">{w.number}</div>
+        <div className="who">
+          <b>{w.name}</b>
+          {w.slotTime && <small>🕒 {w.slotTime}</small>}
+        </div>
+        {w.mobile && <a className="round" href={`tel:${w.mobile}`} aria-label={t("callPatient")} title={t("callPatient")}>📞</a>}
+      </div>
+      <div className="qacts">
+        <button className="btn sm" disabled={busy} onClick={() => act("call", w.id)}>{t("sendInNow")}</button>
+        <button className="btn sm" disabled={busy} onClick={() => act("requeue", w.id)}>{t("arrived")}</button>
+        <button className="btn sm ghost danger" disabled={busy} onClick={() => void cancel(w, "skipped")}>{t("removeFromLine")}</button>
       </div>
     </li>
   );
 
   return (
-    <Page title={c.name} tabs={id} back="/clinic" right={<LogoutButton slug={c.slug} />}>
-      <StaffAlerts clinicId={id} />
+    <Page title={c.name} tabs={id} back="/clinic">
+      <div className="slim"><StaffAlerts clinicId={id} onlyAsk /></div>
       {c.status === "pending" && <Card tone="warn"><p>{t("pendingBanner")}</p></Card>}
       {c.status === "suspended" && <Card tone="warn"><p>{t("suspendedBanner")}</p></Card>}
       {c.status === "active" && !data.accepting && d?.active !== false && <Card tone="warn"><p>{t("expiredBanner")}</p></Card>}
+
+      {toast && <p className="toast" role="status">✓ {toast}</p>}
+
+      <dialog ref={times} className="sheet" aria-label={t("extraForPatients")} onClose={() => setForPatients(false)} onClick={(e) => e.target === times.current && times.current?.close()}>
+        <div className="sheet-in">
+          <div className="sheet-head">
+            <b>{t("extraForPatients")}<small>{d?.name}</small></b>
+            <button type="button" className="x" aria-label={t("close")} onClick={() => times.current?.close()}>✕</button>
+          </div>
+          {forPatients && d && <ExtraTokens key={d.id} clinicId={id} doctorId={d.id} left={data.slotsLeft ?? null} consult={d.consult_minutes} onDone={(added) => { if (added) { times.current?.close(); setToast(added); } reload(); }} />}
+        </div>
+      </dialog>
+
+      <dialog ref={menu} className="sheet" aria-label={t("menu")} onClick={(e) => e.target === menu.current && menu.current?.close()}>
+        <div className="sheet-in">
+          <div className="sheet-head">
+            <b>{d?.name ?? c.name}<small>{t("todayActions")}</small></b>
+            <button type="button" className="x" aria-label={t("close")} onClick={() => menu.current?.close()}>✕</button>
+          </div>
+          {d && (
+            <>
+              {active && <ShortBreak key={d.id} clinicId={id} doctor={d} onChange={() => { menu.current?.close(); reload(); }} />}
+              {active && (
+                <div className="pausebox">
+                  {(["online", "walkin"] as const).map((k) => (
+                    <button key={k} type="button" className="action" onClick={() => void pause(k, !paused[k])}>
+                      <i aria-hidden="true">{paused[k] ? "▶" : "⏸"}</i>
+                      <span><b>{t((paused[k] ? "resume" : "pause") + (k === "online" ? "Online" : "Walkin"))}</b><small>{paused[k] ? t("pausedNow") : t(k === "online" ? "pauseOnlineSub" : "pauseWalkinSub")}</small></span>
+                      <em aria-hidden="true">›</em>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <FinishDay key={"f" + d.id} clinicId={id} doctorId={d.id} doctor={d.name} waiting={data.waiting.length + data.skipped.length} onDone={reload} />
+            </>
+          )}
+        </div>
+      </dialog>
 
       {data.doctors.length === 0 ? (
         <Card tone="warn">
           <p>{owner ? t("noDoctorsOwner") : t("noDoctorsNurse")}</p>
           {owner && <Link className="btn full" href={`/clinic/${id}/doctors`}>{t("doctors")}</Link>}
         </Card>
-      ) : (
+      ) : data.doctors.length > 1 && (
         <div className="tabs" role="tablist">
           {data.doctors.map((x) => (
-            <button key={x.id} role="tab" aria-selected={d?.id === x.id} className={"tab" + (x.active ? "" : " off")} onClick={() => { setSel(x.id); setLast(null); }}>
+            <button key={x.id} role="tab" aria-selected={(sel ?? d?.id) === x.id} className={"tab" + (x.active ? "" : " off")} onClick={() => { setSel(x.id); setLast(null); }}>
               {x.name}
               {!x.active && " ⛔"}
             </button>
@@ -147,126 +232,120 @@ export default function Dashboard({ id }: { id: string }) {
         </div>
       )}
 
-      {d && !d.active && <Card tone="warn"><p>{t("doctorInactive")}</p></Card>}
+      {switching && (error ? <Msg text={err(error)} /> : <Skeleton kind="desk" />)}
 
-      {d && (
+      {!switching && d && !d.active && <Card tone="warn"><p>{t("doctorInactive")}</p></Card>}
+
+      {!switching && d && (
         <>
-          <Card>
-            <div className="seg3">
-              {(["open", "break", "closed"] as QueueState[]).map((s) => (
-                <button key={s} className={"st " + s} aria-pressed={d.queue_state === s} disabled={!active} onClick={() => setState(s)}>
-                  {t("state_" + s)}
-                </button>
-              ))}
+          {/* a break that is on or coming also shows on the page */}
+          {active && onBreak && <Card tone="warn"><ShortBreak key={d.id} clinicId={id} doctor={d} onChange={reload} /></Card>}
+
+          {active && d.queue_state !== "open" && (
+            <Card tone="warn">
+              <p>{t("stateHint_" + d.queue_state)}</p>
+              <button type="button" className="btn full" onClick={() => void changeState("open")}>{t("openAgain")}</button>
+            </Card>
+          )}
+
+          {active && (paused.online || paused.walkin) && (
+            <Card tone="warn">
+              <p>⏸ {[paused.online && t("onlineIsPaused"), paused.walkin && t("walkinIsPaused")].filter(Boolean).join(" · ")}</p>
+              <button type="button" className="btn full ghost" onClick={() => menu.current?.showModal()}>{t("changePause")}</button>
+            </Card>
+          )}
+
+          <section className="card">
+            <div className="cardhead">
+              <h2>{t("addPatient")}{data.slotsLeft !== null && data.slotsLeft !== undefined && ` (${t("nLeft", { n: data.slotsLeft })})`}</h2>
+              <button type="button" className="dots" aria-haspopup="dialog" aria-label={t("menu")} onClick={() => menu.current?.showModal()}>⋮</button>
             </div>
-            <p className="hint">{t("stateHint_" + d.queue_state)}</p>
-          </Card>
+            <form ref={walkinForm} onSubmit={(e) => void walkin(e)}>
+              <div className="two">
+                <label>{t("name")}<input required value={wName} onChange={(e) => setWName(e.target.value)} minLength={2} maxLength={40} /></label>
+                <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(mobileInput(e.target.value))} /></label>
+              </div>
+              <button className="btn full" disabled={busy || !active || paused.walkin}>{t("issueToken")}</button>
+              {active && (
+                <div className="extra">
+                  {needExtra && <p className="hint">{t("extraHint")}</p>}
+                  <button type="button" data-check className="btn full ghost" disabled={busy || paused.walkin} onClick={async (e) => walkinForm.current?.reportValidity() && (await ask(t("confirmExtra", { name: wName }))) && void walkin(e, true)}>{t("addToWaiting")}</button>
+                </div>
+              )}
+            </form>
+            {/* more bookable times: needed only when the day is full */}
+            {active && (needExtra || (data.slotsLeft !== null && data.slotsLeft !== undefined && data.slotsLeft <= 0)) && (
+              <>
+                <button type="button" className="action more" aria-haspopup="dialog" onClick={() => { setForPatients(true); times.current?.showModal(); }}>
+                  <i aria-hidden="true">＋</i>
+                  <span><b>{t("extraForPatients")}</b><small>{t("extraForPatientsSub")}</small></span>
+                  <em aria-hidden="true">›</em>
+                </button>
+              </>
+            )}
+            {last && <TokenShare clinic={c.name} token={last} />}
+          </section>
 
-          {active && <ShortBreak clinicId={id} doctor={d} onChange={reload} />}
-
-          <Card title={t("nowServing")}>
+          <section className="card nowcard">
+            <h2>{t("nowServing")}</h2>
             {data.serving ? (
               <div className="serving">
                 <div className="bignum">{data.serving.number}</div>
                 <div>
                   <b>{data.serving.name}</b>
                   {data.serving.slotTime && <span className="pill">🕒 {data.serving.slotTime}</span>}
-                  {data.serving.source === "walkin" && <span className="pill">{t("walkin")}</span>}
+                  {data.serving.source === "walkin" && <span className="pill">{t(data.serving.extra ? "extraPill" : "walkin")}</span>}
                   <small className="muted">
                     {data.serving.mobile ? <a href={`tel:${data.serving.mobile}`}>{data.serving.mobile}</a> : t("noMobile")} · {t("inMin", { n: duration(data.serving.servingMinutes ?? 0) })}
                   </small>
                 </div>
               </div>
             ) : (
-              <p className="muted">{t("nobodyIn")}</p>
+              <div className="serving idle">
+                <div className="bignum">{data.waiting.length}<i>{t("waitingShort")}</i></div>
+                <div>
+                  <b>{t(data.waiting.length ? "readyTitle" : "nobodyWaiting")}</b>
+                  <small>{t(data.waiting.length ? "readySub" : "idleSub")}</small>
+                </div>
+              </div>
             )}
             <button className="btn full big" disabled={busy || !active || (!data.waiting.length && !data.serving)} onClick={async () => {
               if (data.serving && !(await ask(t(data.waiting.length ? "confirmDoneNext" : "confirmDone", { n: data.serving.number, name: data.serving.name })))) return;
               void act("next");
             }}>
-              {data.waiting.length ? t(data.serving ? "doneCallNext" : "callNext", { n: data.waiting.length }) : t("finishVisit")}
+              {data.waiting.length ? t(data.serving ? "nextPatient" : "callFirst") : t("finishVisit")}
             </button>
-            {data.serving && (
-              <div className="two">
-                <button className="btn ghost" disabled={busy} onClick={async () => data.serving && (await ask(t("confirmDone", { n: data.serving.number, name: data.serving.name }))) && act("done", data.serving.id)}>{t("done")}</button>
-                <button className="btn ghost" disabled={busy} onClick={() => act("skip", data.serving?.id)}>{t("noShow")}</button>
-              </div>
-            )}
+            {data.serving && <button className="textbtn" disabled={busy} onClick={() => act("skip", data.serving?.id)}>{t("noShow")}</button>}
             <Msg text={msg} />
-          </Card>
+          </section>
 
-          <Card title={t("addWalkin")}>
-            <form ref={walkinForm} onSubmit={(e) => void walkin(e)}>
-              <div className="two">
-                <label>{t("name")}<input required value={wName} onChange={(e) => setWName(e.target.value)} minLength={2} maxLength={40} /></label>
-                <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(e.target.value)} maxLength={14} /></label>
-              </div>
-              <button className="btn full" disabled={busy || !active}>{t("issueToken")}</button>
-            </form>
-            {active && (
-              <div className="extra">
-                {needExtra && <p className="hint">{t("extraHint")}</p>}
-                <button type="button" className="btn full ghost" aria-haspopup="dialog" onClick={() => { setForPatients(false); setExtraOpen(true); }}>{t("extraToken")}</button>
-              </div>
-            )}
-            {last && <TokenShare clinic={c.name} token={last} />}
-          </Card>
-
-          {active && extraOpen && (
-            <dialog ref={extraBox} className="ask" aria-labelledby="extra-title" onClose={() => setExtraOpen(false)} onClick={(e) => e.target === e.currentTarget && setExtraOpen(false)}>
-              <p id="extra-title">{t("extraWho")}</p>
-              {needExtra && <p className="hint">{t("extraHint")}</p>}
-              <button type="button" data-check className="btn full" disabled={busy} onClick={async (e) => {
-                // no name yet: close the box and point at the name field
-                if (!walkinForm.current?.checkValidity()) {
-                  setExtraOpen(false);
-                  requestAnimationFrame(() => walkinForm.current?.reportValidity());
-                } else if (await ask(t("confirmExtra", { name: wName }))) {
-                  setExtraOpen(false);
-                  void walkin(e, true);
-                }
-              }}>{t("extraWalkinOnly")}</button>
-              <button type="button" className="btn full ghost" aria-pressed={forPatients} onClick={() => setForPatients(true)}>{t("extraForPatients")}</button>
-              {forPatients && <ExtraTokens key={d.id} clinicId={id} doctorId={d.id} left={data.slotsLeft ?? null} consult={d.consult_minutes} onDone={reload} />}
-              <button type="button" className="btn full ghost" onClick={() => setExtraOpen(false)}>{t("close")}</button>
-            </dialog>
-          )}
-
-          <Card title={t("waitingList", { n: data.waiting.length })}>
-            {data.waiting.length ? <ul className="list">{data.waiting.map((w) => row(w, "waiting"))}</ul> : <p className="muted">{t("nobodyWaiting")}</p>}
-          </Card>
-
-          {data.skipped.length > 0 && (
-            <Card tone="warn" title={t("skippedList", { n: data.skipped.length })}>
-              <p className="hint">{t("skippedHelp")}</p>
-              <ul className="list">{data.skipped.map((w) => row(w, "skipped"))}</ul>
-            </Card>
-          )}
-
-          <FinishDay key={d.id} clinicId={id} doctorId={d.id} doctor={d.name} waiting={data.waiting.length + data.skipped.length} onDone={reload} />
-
-          <Card title={t("today")}>
-            <div className="stats">
-              <div><b>{data.issued}</b><span>{t("issued")}</span></div>
-              <div><b>{data.done}</b><span>{t("seen")}</span></div>
-              <div><b>{data.cancelled}</b><span>{t("cancelledN")}</span></div>
-              <div><b>{data.avgMinutes}</b><span>{t("avgMin")}</span></div>
+          <section className="card board">
+            <div className="segs" role="tablist">
+              {([["line", "tabLine", booked.length], ["wait", "tabWait", extras.length], ["absent", "tabAbsent", data.skipped.length]] as const).map(([k, label, n]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setPicked(k)}>
+                  {t(label)} <i>({n})</i>
+                </button>
+              ))}
             </div>
-          </Card>
+            {shown.length ? (
+              <ul className="list">{shown.map(tab === "absent" ? skippedRow : lineRow)}</ul>
+            ) : (
+              <p className="muted center empty">{t("nobodyHere")}</p>
+            )}
+          </section>
+
+
+          <section className="card">
+            <h2>{t("today")}</h2>
+            <div className="counts">
+              {([["issued", data.issued], ["seen", data.done], ["cancelledN", data.cancelled], ["avgMin", data.avgMinutes]] as const).map(([k, n]) => (
+                <div key={k} className={"c-" + k}><b>{n}</b><span>{t(k)}{k === "issued" && data.slotsLeft !== null && data.slotsLeft !== undefined ? ` (${t("nLeft", { n: data.slotsLeft })})` : ""}</span></div>
+              ))}
+            </div>
+          </section>
         </>
       )}
 
-      <div className="links">
-        {d && <Link className="btn" href={`/clinic/${id}/schedule?doctor=${d.id}`}>{t("appointments")}</Link>}
-        <Link className="btn ghost" href={`/clinic/${id}/qr`}>{t("qrPoster")}</Link>
-        {data.tvOn && <a className="btn ghost" href={`/display/${c.slug}`} target="_blank" rel="noreferrer">📺 {t("tvOpen")}</a>}
-        {owner && <Link className="btn ghost" href={`/clinic/${id}/stats`}>{t("stats")}</Link>}
-        <Link className="btn ghost" href={`/clinic/${id}/leave`}>🏖 {t("leaveTitle")}</Link>
-        {data.role === "doctor" && d && <Link className="btn ghost" href={`/clinic/${id}/doctors/${d.id}`}>{t("myTimetable")}</Link>}
-        {owner && <Link className="btn ghost" href={`/clinic/${id}/doctors`}>{t("doctors")}</Link>}
-        {owner && <Link className="btn ghost" href={`/clinic/${id}/nurses`}>{t("nursesTitle")}</Link>}
-        {owner && <Link className="btn ghost" href={`/clinic/${id}/settings`}>{t("settings")}</Link>}
-      </div>
     </Page>
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr } from "./ui";
+import { mobileInput } from "@/lib/validate";
 
 /** Create a clinic with the least needed: name, owner's mobile and the doctor / nurse limits. The owner adds the rest in Settings. */
 export default function AdminNew() {
@@ -32,7 +33,7 @@ export default function AdminNew() {
       <form onSubmit={create}>
         <Card title={t("clinicDetails")}>
           <label>{t("f_name")}<input value={f.name} onChange={set("name")} minLength={3} maxLength={60} required /></label>
-          <label>{t("ownerMobile")}<input inputMode="numeric" value={f.ownerMobile} onChange={set("ownerMobile")} minLength={10} maxLength={14} required /></label>
+          <label>{t("ownerMobile")}<input inputMode="numeric" value={f.ownerMobile} onChange={(e) => set("ownerMobile")({ ...e, target: { ...e.target, value: mobileInput(e.target.value) } })} minLength={10}  required /></label>
           <div className="two">
             <label>{t("maxDoctors")}<input inputMode="numeric" value={f.maxDoctors} onChange={set("maxDoctors")} /></label>
             <label>{t("maxNurses")}<input inputMode="numeric" value={f.maxNurses} onChange={set("maxNurses")} /></label>

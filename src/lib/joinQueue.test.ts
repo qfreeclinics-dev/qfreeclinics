@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planJoin, type JoinInput } from "./joinQueue.ts";
+import { afterLastSlot, planJoin, slotWindows, type JoinInput } from "./joinQueue.ts";
 
 const DAY = "2026-03-02";
 const at = (t: string) => new Date(`${DAY}T${t}:00+05:30`).getTime();
@@ -36,4 +36,17 @@ test("no slot inside a short break", () => {
 test("nothing when the day is over or there is no timetable", () => {
   assert.equal(planJoin({ ...base, nowMs: at("20:00") }), null);
   assert.equal(planJoin({ ...base, windows: [] }), null);
+});
+
+test("a cancelled time is used first; once it has passed, the place is after the last slot", () => {
+  const one = { ...base, windows: [{ start: 600, end: 660 }], nowMs: at("10:05") }; // 10:00 to 10:50
+  const booked = [iso("10:00"), iso("10:10"), iso("10:20"), iso("10:30")];
+  const freed = [iso("10:40")];
+  assert.equal(planJoin({ ...one, windows: slotWindows(DAY, 10, freed), bookedAt: booked })?.from, iso("10:40"));
+  const later = { ...one, nowMs: at("10:45"), bookedAt: [...booked, iso("10:50")] };
+  assert.equal(planJoin(later), null);
+  const last = afterLastSlot(later, freed)!;
+  assert.equal(last.start, 660);
+  assert.equal(afterLastSlot({ ...later, bookedAt: [...later.bookedAt, iso("11:00")] }, freed), null);
+  assert.equal(afterLastSlot({ ...one, bookedAt: booked }, []), null);
 });

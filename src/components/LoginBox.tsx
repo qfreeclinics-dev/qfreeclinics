@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Msg, useErr } from "./ui";
+import { mobileInput } from "@/lib/validate";
 
 /** Mobile + OTP form. Used on the login page and inside the clinic page. Calls onDone() after a successful login. */
 export default function LoginBox({ onDone, admin = false, clinic }: { onDone: () => void; admin?: boolean; clinic?: string | null }) {
@@ -38,7 +39,7 @@ export default function LoginBox({ onDone, admin = false, clinic }: { onDone: ()
     <form onSubmit={send}>
       <label>
         {t("mobile")}
-        <input required inputMode="numeric" autoComplete="tel" maxLength={14} value={mobile} onChange={(e) => setMobile(e.target.value)} minLength={10} placeholder="98765 43210" />
+        <input required inputMode="numeric" autoComplete="tel"  value={mobile} onChange={(e) => setMobile(mobileInput(e.target.value))} minLength={10} placeholder="98765 43210" />
       </label>
       <Msg text={msg} />
       <button className="btn full" disabled={busy}>{t("sendOtp")}</button>

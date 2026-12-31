@@ -57,7 +57,7 @@ test("every error code returned by the server has a text", () => {
     const src = readFileSync(f, "utf8");
     for (const m of src.matchAll(/fail\("([A-Z_]+)"/g)) codes.add(m[1]);
   }
-  for (const c of ["NOT_ACTIVE", "EXPIRED", "CLOSED", "ALREADY", "TOO_MANY", "FULL", "BAD_STATE", "NETWORK", "SERVER", "SLOT_TAKEN", "SLOT_UNAVAILABLE", "DOCTOR_INACTIVE", "MOBILE_TAKEN", "INVALID_LOGO", "STAFF_INACTIVE", "LIMIT_REACHED", "HAS_APPOINTMENTS", "NOBODY_BEHIND"]) codes.add(c);
+  for (const c of ["NOT_ACTIVE", "EXPIRED", "CLOSED", "ALREADY", "TOO_MANY", "FULL", "PAUSED", "BAD_STATE", "NETWORK", "SERVER", "SLOT_TAKEN", "SLOT_UNAVAILABLE", "DOCTOR_INACTIVE", "MOBILE_TAKEN", "INVALID_LOGO", "STAFF_INACTIVE", "LIMIT_REACHED", "HAS_APPOINTMENTS", "NOBODY_BEHIND"]) codes.add(c);
   const missing = [...codes].filter((c) => !("e_" + c in en));
   assert.deepEqual(missing, []);
 });

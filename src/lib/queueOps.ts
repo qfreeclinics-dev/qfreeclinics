@@ -1,19 +1,20 @@
 // Server-side queue actions: call the atomic SQL functions, then send any alerts that became due.
 import { after } from "next/server";
 import {
-  addNotification, bookedSlots, claimAlert, closedDaysOf, daysOfDoctor, deleteSub, DbError, hoursOfDoctor, logSms, rpc, subsOfMobile, setQueueTs, tokensOfDoctorDay, upsertUser, updateDoctor, setTokenMobile, setTokenNumber,
+  addNotification, bookedSlots, claimAlert, closedDaysOf, daysOfDoctor, deleteSub, DbError, hoursOfDoctor, logSms, rpc, subsOfMobile, setQueueTs, setWaitlist, tokensOfDoctorDay, upsertUser, updateDoctor, setTokenMobile, setTokenNumber,
 } from "./db.ts";
 import { canAddFamily } from "./family.ts";
 import { releasedNumber, wantedNumber } from "./numbering.ts";
 import { appUrl } from "./http.ts";
-import { planJoin, type JoinPlan } from "./joinQueue.ts";
+import { afterLastSlot, planJoin, slotWindows, type JoinPlan } from "./joinQueue.ts";
 import { breakMinutesLeft, type BreakPlan } from "./brk.ts";
 import { bookingWindow, STAFF_BOOK_DAYS } from "./leave.ts";
-import { aheadOf, avgServiceMinutes, LEVELS, pickAlerts, servingToken, waitingOrder, type Level } from "./queue.ts";
+import { aheadOf, avgServiceMinutes, LEVELS, countsToLimit, pickAlerts, servingToken, waitingOrder, type Level } from "./queue.ts";
 import { pushConfigured, sendPush } from "./push.ts";
 import { isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
 import { extraCount, extraWindows } from "./extra.ts";
-import { doctorExtra } from "./extrasOps.ts";
+import { doctorExtra, doctorPaused } from "./extrasOps.ts";
+import { pauseKind } from "./pause.ts";
 import { sendSms, smsConfigured } from "./sms.ts";
 import { smsText, type AlertKind } from "./texts.ts";
 import { addDays, dmy, todayIST } from "./time.ts";
@@ -119,6 +120,8 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
   // Every token and booking passes here. On hold, or without a demo / subscription, none is given. Dates are checked in the database.
   const state = clinicState(c, input.day);
   if (state === "hold" || state === "pending" || state === "deleted" || state === "nosub") return { ok: false, error: "NOT_ACTIVE" };
+  // every way of taking a token passes here; a pause is only about today's
+  if (input.day === todayIST() && (await doctorPaused(c.id, d.id, input.day))[pauseKind(input.source)]) return { ok: false, error: "PAUSED" };
   let force = Boolean(input.force);
   const call = (mobile: string | null = input.mobile) =>
     rpc<RpcResult<"token">>("issue_token", {
@@ -128,7 +131,8 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
       p_name: input.name,
       p_mobile: mobile,
       p_source: input.source,
-      p_ip: input.ipHash,
+      // a logged-in patient is not limited by phone or network; guests still are
+      p_ip: input.source === "online" ? null : input.ipHash,
       p_code: newTokenCode(),
       p_slot: input.slotAt,
       ...(force ? { p_force: true } : {}),
@@ -141,10 +145,10 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
     if (e instanceof DbError && (e.status === 409 || e.body.includes("23505"))) r = await call();
     else throw e;
   }
-  // The daily limit grows by the extra tokens the clinic added for that day.
+  // The daily limit grows by the extra tokens the clinic added for that day, and the waiting list does not use it up.
   if (!r.ok && r.error === "FULL") {
     const extra = extraCount(await doctorExtra(c.id, d.id), input.day);
-    if (extra && (await tokensOfDoctorDay(d.id, input.day)).filter((t) => t.status !== "cancelled").length < d.max_per_day + extra) {
+    if ((await tokensOfDoctorDay(d.id, input.day)).filter(countsToLimit).length < d.max_per_day + extra) {
       force = true;
       r = await call();
     }
@@ -156,7 +160,8 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
     const open = (await tokensOfDoctorDay(d.id, input.day)).filter(
       (t) => t.mobile === input.mobile && (t.status === "waiting" || t.status === "serving") && (input.source === "guest" || t.source !== "guest"),
     );
-    if (canAddFamily(open.map((t) => t.name), input.name)) {
+    // a logged-in patient may take as many as they like, the same name too; others: one per family member
+    if (input.source === "online" || canAddFamily(open.map((t) => t.name), input.name)) {
       r = await call(null);
       family = true;
     }
@@ -211,11 +216,20 @@ async function nextSlot(d: DoctorRow, day: string, leadMin: number, tokens: Toke
   const [hours, days, booked] = await Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day), bookedSlots(d.id, day, day)]);
   const now = Date.now();
   const brk = d.break_from && d.break_until ? { from: new Date(d.break_from).getTime(), until: new Date(d.break_until).getTime() } : null;
-  return planJoin({
-    day, windows: [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(d.clinic_id, d.id), day)], consult: d.consult_minutes, bookedAt: booked.map((b) => b.slot_at),
+  const taken = booked.map((b) => b.slot_at);
+  const used = new Set(taken.map((x) => new Date(x).getTime()));
+  // cancelled times nobody has booked again: the next patient without a picked time gets one of these first
+  const freed = [...new Set(tokens.filter((t) => t.status === "cancelled" && t.slot_at && !used.has(new Date(t.slot_at).getTime())).map((t) => new Date(t.slot_at as string).toISOString()))];
+  const input = {
+    day, windows: [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(d.clinic_id, d.id), day)], consult: d.consult_minutes, bookedAt: taken,
     waitingTs: waitingOrder(tokens).map((t) => t.queue_ts), serving: servingToken(tokens) !== null,
     avg: avgServiceMinutes(tokens, d.consult_minutes), brk, breakMinutes: breakMinutesLeft(d, now), nowMs: now, leadMin,
-  });
+  };
+  const plan = planJoin({ ...input, windows: slotWindows(day, d.consult_minutes, freed) }) ?? planJoin(input);
+  if (plan) return plan;
+  // nothing left in the timetable, but a cancellation made room: after the last slot
+  const last = afterLastSlot(input, freed);
+  return last ? planJoin({ ...input, windows: [...input.windows, last] }) : null;
 }
 
 /** Can a patient join today without picking a time, and which slot would they get? null = not now. */
@@ -224,7 +238,7 @@ export async function queueOffer(c: ClinicRow, d: DoctorRow): Promise<JoinPlan |
   if (!d.active || d.queue_state !== "open" || !isLive(c, day)) return null;
   if ((await closedDaysOf(c.id, day, day)).length) return null;
   const tokens = await tokensOfDoctorDay(d.id, day);
-  if (tokens.filter((t) => t.status !== "cancelled").length >= d.max_per_day + extraCount(await doctorExtra(c.id, d.id), day)) return null;
+  if (tokens.filter(countsToLimit).length >= d.max_per_day + extraCount(await doctorExtra(c.id, d.id), day)) return null;
   return nextSlot(d, day, 5, tokens);
 }
 
@@ -247,6 +261,7 @@ export async function bookNext(
   d: DoctorRow,
   input: { name: string; mobile: string; source: "online" | "guest"; ipHash: string | null },
 ): Promise<{ ok: true; token: TokenRow } | { ok: false; error: string }> {
+  if ((await doctorPaused(c.id, d.id, todayIST())).online) return { ok: false, error: "PAUSED" };
   if (!(await queueOffer(c, d))) return { ok: false, error: "QUEUE_UNAVAILABLE" };
   return takeNextSlot(c, d, input, 5);
 }
@@ -265,7 +280,10 @@ export async function bookWalkIn(
   if (input.extra) {
     const last = Math.max(Date.now(), ...waitingOrder(await tokensOfDoctorDay(d.id, day)).map((t) => new Date(t.queue_ts).getTime()));
     const r = await issueToken(c, d, { ...who, day, slotAt: null, force: true });
-    if (r.ok) await setQueueTs(r.token.id, new Date(last + 1000).toISOString());
+    if (r.ok) {
+      await setQueueTs(r.token.id, new Date(last + 1000).toISOString());
+      await setWaitlist(r.token.id);
+    }
     return r;
   }
   if (d.queue_state !== "open") return { ok: false, error: "CLOSED" };
@@ -280,8 +298,11 @@ export async function applyAction(c: ClinicRow, d: DoctorRow, action: StaffActio
   let r: RpcResult<"serving"> | RpcResult<"token">;
   if (action === "next" || action === "call") {
     // the patient who was inside is finished by this call
-    const inside = (await tokensOfDoctorDay(d.id, todayIST())).find((t) => t.status === "serving");
-    r = await rpc<RpcResult<"serving">>("call_token", { p_clinic: c.id, p_doctor: d.id, p_day: todayIST(), p_token: action === "call" ? tokenId : null });
+    const todays = await tokensOfDoctorDay(d.id, todayIST());
+    const inside = todays.find((t) => t.status === "serving");
+    // "next" is worked out here, so that somebody in the line always goes before the waiting list
+    const nextId = action === "call" ? tokenId : waitingOrder(todays)[0]?.id ?? null;
+    r = await rpc<RpcResult<"serving">>("call_token", { p_clinic: c.id, p_doctor: d.id, p_day: todayIST(), p_token: nextId });
     if (!r.ok) return { ok: false, error: r.error };
     scheduleAlerts(c, d);
     if (inside) later(() => notify(c, d, inside, "done"));
@@ -291,12 +312,10 @@ export async function applyAction(c: ClinicRow, d: DoctorRow, action: StaffActio
   r = await rpc<RpcResult<"token">>("token_action", { p_clinic: c.id, p_token: tokenId, p_action: action });
   if (!r.ok) return { ok: false, error: r.error };
   if (action === "requeue") {
-    // a patient who came late goes in next, ahead of everybody waiting
-    const first = waitingOrder(await tokensOfDoctorDay(d.id, todayIST())).find((t) => t.id !== tokenId);
-    if (first) {
-      const before = new Date(first.queue_ts).getTime() - 1;
-      if (before < Date.now()) await setQueueTs(tokenId, new Date(before).toISOString());
-    }
+    // a patient who came late takes their own place again (booked time, else when the token was taken).
+    // If their turn has already passed, that place is ahead of everybody waiting, so they go in next.
+    const back = (r as { token: TokenRow | null }).token;
+    if (back) await setQueueTs(tokenId, back.slot_at ?? back.created_at);
   }
   scheduleAlerts(c, d);
   const token = (r as { token: TokenRow | null }).token;
