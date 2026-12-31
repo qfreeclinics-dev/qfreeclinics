@@ -5,11 +5,11 @@ import { useApp } from "./AppProvider";
 import BrandLogo from "./BrandLogo";
 import DemoForm from "./DemoForm";
 
-const PATIENT = ["📅", "⏱️", "🔔", "👨‍👩‍👧", "↩️", "💬"];
-const CLINIC = ["🎫", "📋", "🔳", "🗓️", "☕", "🏖️", "📊"];
+const PATIENT = ["📅", "⏱️", "🔔", "👨‍👩‍👧", "↩️", "💬", "🗂️", "🔐"];
+const CLINIC = ["🎫", "📋", "🔳", "🗓️", "☕", "🏖️", "📊", "⏳", "➕", "📺"];
 const ROLES = ["owner", "doctor", "nurse", "patient"];
 const STEPS = [1, 2, 3, 4];
-const FAQ = [1, 2, 3, 4, 5, 6];
+const FAQ = [1, 2, 3, 4, 5, 6, 7];
 
 /** The product home page: what the app is and how it works. Clinics are added by the super admin at /admin. */
 export default function Landing() {
@@ -36,16 +36,29 @@ export default function Landing() {
               <p>{t("lp_sub")}</p>
               <DemoForm />
             </div>
-            <div className="lp-phone" aria-hidden="true">
+            {/* the same card a patient sees on the token page */}
+            <div className="lp-token" aria-hidden="true">
               <small>{t("lp_demo")}</small>
-              <p>{t("yourToken")}</p>
-              <b className="lp-num">12</b>
-              <div className="stats">
-                <div><b>3</b><span>{t("peopleAhead")}</span></div>
-                <div><b>~18</b><span>{t("minWait")}</span></div>
-                <div><b>9</b><span>{t("nowServing")}</span></div>
-              </div>
-              <p className="lp-alert">🔔 {t("lp_demoAlert")}</p>
+              <section className="min is-waiting">
+                <header>
+                  <p className="min-doc">Dr. Kumar<small> · General</small></p>
+                  <p className="min-sub">{t("lp_demoDay")}</p>
+                </header>
+                <p className="min-lab">{t("yourToken")}</p>
+                <div className="min-no">12</div>
+                <p className="min-name">Priya</p>
+                <div className="min-tear" />
+                <div className="min-two">
+                  <div><b>9</b><span>{t("nowServing")}</span></div>
+                  <div><b>2</b><span>{t("aheadShort")}</span></div>
+                  <div><b>18</b><span>{t("minsWaitShort")}</span></div>
+                </div>
+                <div className="min-when">
+                  <p><span>{t("bookedTime")}</span><b>6:30 PM</b></p>
+                  <p className="go"><span>{t("comeNow")}</span><b>6:30 PM</b></p>
+                </div>
+                <p className="min-tip">🔔 {t("alertSlot")}</p>
+              </section>
             </div>
           </div>
         </section>
@@ -115,6 +128,7 @@ export default function Landing() {
 
         <footer className="lp-foot">
           <p><b>{t("appName")}</b> · {t("lp_h1")}</p>
+          <p>{t("contactUs")}: <a href="mailto:qfreeclinics@gmail.com">qfreeclinics@gmail.com</a></p>
           <p><Link href="/privacy">{t("privacy")}</Link></p>
         </footer>
       </main>

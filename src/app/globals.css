@@ -404,10 +404,9 @@ dialog.ask.danger .ask-yes{background:var(--bad);box-shadow:none}
 .lp-hero p{font-size:clamp(16px,1.6vw,19px);opacity:.92}
 .lp-code{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:18px}
 .lp-code label{flex:1 1 220px;color:#fff;margin:0}
-.lp-phone{background:#fff;color:var(--ink);border-radius:26px;padding:20px;text-align:center;width:100%;max-width:340px;margin:0 auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
-.lp-phone p{margin:6px 0;opacity:1;font-size:15px}
-.lp-num{display:block;font-size:84px;line-height:1;color:var(--top)}
-.lp-phone .lp-alert{background:var(--warn);border-radius:12px;padding:10px;font-weight:700;margin-top:12px}
+.lp-token{width:100%;max-width:360px;margin:0 auto;color:var(--ink);text-align:center}
+.lp-token>small{display:block;margin-bottom:8px;color:#fff;opacity:.8}
+.lp-token p{opacity:1}.lp-token .min{box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .lp-sec{padding:40px 0}
 .lp-sec.alt{background:#fff}
 .lp-lead{max-width:720px;color:var(--mut)}
@@ -616,3 +615,4 @@ dialog.sheet.side .pr-notes{max-height:calc(100dvh - 140px)}
 .navdot{position:absolute;top:4px;right:calc(50% - 18px);width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#16a34a;animation:navdot 1.6s ease-in-out infinite}
 .navdot.live{background:#dc2626}
 @keyframes navdot{50%{opacity:.35}}
+.lp-token .min-tear::before,.lp-token .min-tear::after{background:var(--top);box-shadow:none}

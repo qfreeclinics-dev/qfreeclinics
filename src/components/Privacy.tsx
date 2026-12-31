@@ -11,6 +11,7 @@ export default function Privacy() {
         <p>{t("pv_2")}</p>
         <p>{t("pv_3")}</p>
         <p>{t("pv_4")}</p>
+        <p>{t("contactUs")}: <a href="mailto:qfreeclinics@gmail.com">qfreeclinics@gmail.com</a></p>
         <p className="hint">{t("pv_note")}</p>
       </Card>
     </Page>
