@@ -3,14 +3,22 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Card } from "./ui";
 
-// "Later" keeps the box away until the next day
+// once the box has been shown, it stays away for a week
 const LATER_KEY = "ct_install_later";
-const LATER_MS = 24 * 3600000;
+const LATER_MS = 7 * 24 * 3600000;
 const putOff = () => {
   try {
     return Date.now() - Number(localStorage.getItem(LATER_KEY) ?? 0) < LATER_MS;
   } catch {
     return false;
+  }
+};
+
+const remember = () => {
+  try {
+    localStorage.setItem(LATER_KEY, String(Date.now()));
+  } catch {
+    /* storage blocked */
   }
 };
 
@@ -62,13 +70,14 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
     };
   }, [slug, logoVersion, name]);
 
-  // on the clinic's page a box asks once a day; only where installing is possible (an install event, or an iPhone)
+  // on the clinic's page a box asks once a week; only where installing is possible (an install event, or an iPhone)
   const [asking, setAsking] = useState(false);
   const box = useRef<HTMLDialogElement>(null);
   const canAsk = !compact && !standalone && !installed && (Boolean(ev) || ios);
   useEffect(() => {
     if (!canAsk || putOff()) return;
-    const timer = setTimeout(() => setAsking(true), 1500); // the page is seen first
+    // the page is seen first. Counted as asked the moment it shows: closing the page without answering is an answer too
+    const timer = setTimeout(() => { remember(); setAsking(true); }, 1500);
     return () => clearTimeout(timer);
   }, [canAsk]);
   useEffect(() => {
@@ -76,14 +85,7 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
     if (asking && d && !d.open) d.showModal();
   }, [asking]);
 
-  function later() {
-    try {
-      localStorage.setItem(LATER_KEY, String(Date.now()));
-    } catch {
-      /* storage blocked */
-    }
-    setAsking(false);
-  }
+  const later = () => setAsking(false);
 
   async function installNow() {
     if (!ev) return;
