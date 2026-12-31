@@ -13,6 +13,7 @@ export default function LoginBox({ onDone, admin = false, clinic }: { onDone: ()
   const [mobile, setMobile] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [entering, setEntering] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   async function send(e: FormEvent) {
@@ -30,9 +31,15 @@ export default function LoginBox({ onDone, admin = false, clinic }: { onDone: ()
     setBusy(true);
     setMsg(null);
     const r = await api("/api/auth/verify", "POST", { mobile, code, admin, clinic });
-    setBusy(false);
-    if (r.ok) onDone();
-    else setMsg(err(r.error));
+    if (!r.ok) {
+      setBusy(false);
+      return setMsg(err(r.error));
+    }
+    // the next screen takes a moment to know who logged in: the loader covers that wait, and goes when this box does
+    setEntering(true);
+    onDone();
+    // never stuck: if this box is still here much later, give the screen back
+    setTimeout(() => { setEntering(false); setBusy(false); }, 15000);
   }
 
   return step === "mobile" ? (
@@ -52,6 +59,7 @@ export default function LoginBox({ onDone, admin = false, clinic }: { onDone: ()
         <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} minLength={6} />
       </label>
       <Msg text={msg} />
+      {entering && <div className="entering" role="status" aria-label={t("verify")}><i /></div>}
       <button className="btn full" disabled={busy}>{t("verify")}</button>
       <button type="button" className="btn ghost full" onClick={() => { setStep("mobile"); setCode(""); setMsg(null); }}>{t("changeNumber")}</button>
     </form>

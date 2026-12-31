@@ -68,9 +68,13 @@ export async function api<T = Record<string, unknown>>(url: string, method: "GET
   }
 }
 
+// What each address answered last, kept while the app is open: going back to a screen shows it at once,
+// and the fresh answer replaces it a moment later. Logout reloads the app, which empties this.
+const seen = new Map<string, unknown>();
+
 /** Loads a URL now and then again every `ms` milliseconds while the page is visible. */
 export function usePoll<T>(url: string | null, ms: number) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => (url ? ((seen.get(url) as T | undefined) ?? null) : null));
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -78,14 +82,20 @@ export function usePoll<T>(url: string | null, ms: number) {
     if (!url) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    if (seen.has(url)) setData(seen.get(url) as T);
     const run = async () => {
       if (document.visibilityState === "visible") {
         const r = await api<T>(url);
         if (stop) return;
         if (r.ok) {
+          seen.set(url, r.data);
           setData(r.data);
           setError(null);
-        } else setError(r.error);
+        } else {
+          // no longer allowed to see it: the kept answer goes too
+          if (r.status === 401 || r.status === 403 || r.status === 404) seen.delete(url);
+          setError(r.error);
+        }
       }
       if (!stop) timer = setTimeout(run, ms);
     };

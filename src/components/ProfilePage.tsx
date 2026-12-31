@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { ask } from "./ask";
-import { homeClinic, logoutHome } from "./home";
+import { homeClinic, leave } from "./home";
 import { Card, Msg, Page, Skeleton, useErr } from "./ui";
 import { NoticeBell, PatientTabs } from "./PatientNav";
 
@@ -39,7 +39,8 @@ export default function ProfilePage() {
   }
 
   async function logout() {
-    if (await ask(t("logoutAsk"), { yes: t("logout") })) router.replace(await logoutHome());
+    if (!(await ask(t("logoutAsk"), { yes: t("logout") }))) return;
+    await leave();
   }
 
   if (!me) return <Page title={t("navProfile")}><Skeleton kind="form" /></Page>;

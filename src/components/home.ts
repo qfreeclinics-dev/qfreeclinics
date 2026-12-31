@@ -1,4 +1,5 @@
 // Which clinic this phone belongs to, so that logout and reopening the installed app land on that clinic.
+import { translate } from "@/lib/i18n";
 import { api } from "./client";
 
 const KEY = "ct_home";
@@ -46,4 +47,25 @@ export async function logoutHome(clinicSlug?: string): Promise<string> {
   const saved = homeClinic();
   const slug = me.data.clinics?.find((c) => c.slug === saved)?.slug ?? me.data.clinics?.[0]?.slug ?? saved;
   return slug ? `/c/${slug}` : "/";
+}
+
+/** A loader over the whole screen. A modal dialog, so it also covers an open bottom sheet. */
+function coverScreen(): void {
+  const d = document.createElement("dialog");
+  d.className = "leaving";
+  d.setAttribute("aria-busy", "true");
+  d.setAttribute("aria-label", translate("logout"));
+  d.addEventListener("cancel", (e) => e.preventDefault()); // Escape / back key must not close it
+  d.append(document.createElement("i"));
+  document.body.append(d);
+  d.showModal();
+}
+
+/**
+ * Every Logout button: the loader, the logout, then a fresh load of the next page. The fresh load also forgets
+ * what the screens remembered about the person who just left.
+ */
+export async function leave(clinicSlug?: string): Promise<void> {
+  coverScreen();
+  window.location.replace(await logoutHome(clinicSlug));
 }

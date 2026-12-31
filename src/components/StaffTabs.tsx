@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
-import { logoutHome } from "./home";
+import { leave } from "./home";
 import StaffAlerts from "./StaffAlerts";
 
-interface Me { isSuper?: boolean; clinics?: { id: number; role: string }[] }
+interface Me { isSuper?: boolean; clinics?: { id: number; role: string; slug: string }[] }
 let cache: Me | null = null; // /api/me once per page load
+type Info = { slug: string; tv: boolean };
+const infoCache: Record<string, Info> = {}; // so the menu opens with all its rows the next time
 
 const I = (d: ReactNode) => (
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -44,17 +46,18 @@ export default function StaffTabs({ id }: { id: string }) {
     if (role !== "owner") return;
     void api<{ pending: number }>(`/api/clinic/${id}/leave`).then((r) => r.ok && setWaiting(r.data.pending));
   }, [role, id, path]);
-  const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [clinic, setClinic] = useState<{ slug: string; tv: boolean } | null>(null);
-  // the clinic's address (for logout) and whether it has a TV screen
+  const [clinic, setClinic] = useState<Info | null>(infoCache[id] ?? null);
+  // whether the clinic has a TV screen (and its address, for the super admin, who is not on its staff list)
   useEffect(() => {
     if (!open) return;
-    void api<{ clinic: { slug: string }; tvOn?: boolean }>(`/api/clinic/${id}/queue`).then((r) => r.ok && setClinic({ slug: r.data.clinic.slug, tv: Boolean(r.data.tvOn) }));
+    void api<{ clinic: { slug: string }; tvOn?: boolean }>(`/api/clinic/${id}/queue`).then((r) => r.ok && setClinic((infoCache[id] = { slug: r.data.clinic.slug, tv: Boolean(r.data.tvOn) })));
   }, [open, id]);
   if (!role) return null;
   const base = `/clinic/${id}`;
+  // known from the login already, so Logout is there the moment the menu opens
+  const slug = me?.clinics?.find((c) => String(c.id) === id)?.slug ?? clinic?.slug;
   const links: [string, string][] = [
     ...(role === "owner" ? [[`${base}/doctors`, t("doctors")], [`${base}/nurses`, t("nursesTitle")], [`${base}/stats`, t("stats")]] as [string, string][] : []),
     ...(role === "doctor" && doc ? [[`${base}/doctors/${doc}`, t("tab_mine")]] as [string, string][] : []),
@@ -93,9 +96,10 @@ export default function StaffTabs({ id }: { id: string }) {
               <Link key={href} href={href} onClick={close}>{label}<span>{href.endsWith("/leave") && waiting > 0 ? `(${waiting}) ` : ""}›</span></Link>
             ))}
             {clinic?.tv && <a href={`/display/${clinic.slug}`} target="_blank" rel="noreferrer">{t("tvOpen")}<span>›</span></a>}
-            {clinic && <button type="button" className="danger" onClick={async () => router.replace(await logoutHome(clinic.slug))}>{t("logout")}<span>›</span></button>}
+            <button type="button" className="danger" onClick={() => void leave(slug)}>{t("logout")}<span>›</span></button>
           </nav>
-          {open && <StaffAlerts clinicId={id} row />}
+          {/* loaded with the page, not on tap, so the menu does not grow while it is open */}
+          <StaffAlerts clinicId={id} row />
         </div>
       </dialog>
     </>

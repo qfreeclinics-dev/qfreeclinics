@@ -96,7 +96,13 @@ export function NoticeBell() {
             <button type="button" className="x" aria-label={t("close")} onClick={close}>✕</button>
           </div>
           <p className="hint">{t("lastTwoDays")}</p>
-          {notes.length === 0 && <p className="muted">{t("noNotifications")}</p>}
+          {notes.length === 0 && (
+            <div className="pr-none">
+              <i aria-hidden="true">🔔</i>
+              <b>{t("noNotifications")}</b>
+              <p>{t("noNotificationsHint")}</p>
+            </div>
+          )}
           <ul className="pr-notes">
             {notes.map((n) => (
               <li key={n.id}>

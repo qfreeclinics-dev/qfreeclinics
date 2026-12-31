@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
-import { logoutHome } from "./home";
+import { leave } from "./home";
 import { Card, Page, Skeleton } from "./ui";
 
 interface Me {
@@ -34,7 +34,7 @@ export default function ClinicHome() {
   }, [router]);
 
   async function logout() {
-    router.replace(await logoutHome());
+    await leave();
   }
 
   if (!me) return <Page title={t("myClinics")}><Skeleton /></Page>;

@@ -2,11 +2,10 @@
 import { dmy } from "@/lib/time";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, MoreButton, Page, useErr, Skeleton } from "./ui";
-import { ADMIN_LOGIN } from "./home";
+import { leave } from "./home";
 import LoginForm from "./LoginForm";
 import DemoRequests from "./DemoRequests";
 import RefreshSettings from "./RefreshSettings";
@@ -41,7 +40,6 @@ const TILES: [Filter, keyof Summary][] = [["all", "total"], ["active", "active"]
 export default function AdminHome() {
   const { t } = useApp();
   const err = useErr();
-  const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [qd, setQd] = useState("");
@@ -54,10 +52,8 @@ export default function AdminHome() {
   useEffect(() => setLimit(30), [filter, qd]);
   const { data, error } = usePoll<{ clinics: AdminRow[]; summary: Summary; today: string; total: number; more: boolean }>(`/api/admin/clinics?filter=${filter}&q=${encodeURIComponent(qd)}&limit=${limit}`, 60000);
 
-  async function logout() {
-    await api("/api/auth/logout", "POST");
-    router.replace(ADMIN_LOGIN);
-  }
+  // the super admin always lands on the admin login
+  const logout = () => void leave();
 
   // the first load shows a placeholder; later loads keep the old list on screen until the new one arrives
   // the super admin logs in right here on /admin
