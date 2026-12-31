@@ -547,3 +547,72 @@ html.splashing .splash{position:fixed;inset:0;z-index:1000;display:flex;flex-dir
 .min-two.one{grid-template-columns:1fr}
 .min.is-serving header{background:var(--ok)}.min.is-done header,.min.is-cancelled header{background:#5d7476}
 .counts~.list,.counts~.empty{margin-top:12px}
+/* clinic page: the first thing a doctor sees */
+.cp-hero.prem{position:relative;overflow:hidden;gap:10px;padding:30px 20px 20px;border-radius:28px;background:radial-gradient(120% 80% at 100% 0,rgba(255,196,61,.28),transparent 55%),linear-gradient(165deg,#0f6b72 0%,#0a4a51 55%,#06333a 100%);box-shadow:0 18px 40px rgba(6,51,58,.35)}
+.cp-hero.prem::after{content:"";position:absolute;right:-70px;bottom:-90px;width:220px;height:220px;border-radius:50%;border:34px solid rgba(255,255,255,.05);pointer-events:none}
+.prem .cp-logo{width:96px;height:96px;border-radius:50%;box-shadow:0 0 0 3px #f2c25b,0 0 0 9px rgba(242,194,91,.18)}
+.prem .cp-logo.mono{font-family:Georgia,"Times New Roman",serif;font-size:36px;font-weight:700;color:#0a4a51;letter-spacing:.02em}
+.prem h2{font-family:Georgia,"Times New Roman",serif;font-size:30px;margin-top:8px;letter-spacing:.01em}
+.prem .pr-place{font-size:13px;color:rgba(255,255,255,.75);max-width:300px;margin:0 auto}
+.prem .cp-specs span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;font-weight:600;text-transform:capitalize}
+.prem .cp-actions{position:relative;z-index:1;margin-top:14px}.prem .cp-actions .btn{border-radius:14px;min-height:52px}
+.prem .cp-actions .btn.big{background:linear-gradient(180deg,#ffd166,#f5a800);color:#2b2000;box-shadow:0 8px 20px rgba(245,168,0,.35)}
+.prem .cp-actions .cp-login{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+.pr-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.pr-quick a{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px;border-radius:16px;background:#fff;color:var(--ink);text-decoration:none;box-shadow:0 6px 18px rgba(13,60,66,.08)}
+.pr-quick i{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#e3f0f1;font-style:normal}
+.pr-quick span{min-width:0}.pr-quick small{font-size:11px;text-transform:uppercase;letter-spacing:.06em}.pr-quick b{display:block;font-size:14px;white-space:nowrap}
+.pr-docs{display:flex;flex-direction:column;gap:12px}.pr-title{margin:6px 2px 0;font-family:Georgia,"Times New Roman",serif;font-size:21px}
+.pr-doc{padding:16px;border-radius:22px;background:#fff;border:1.5px solid transparent;box-shadow:0 10px 28px rgba(13,60,66,.1)}.pr-doc.on{border-color:var(--top)}
+.pr-doc .dhead{display:flex;gap:14px;align-items:center}.pr-doc .avatar{flex:none;width:68px;height:68px;border-radius:20px;border:0;background:linear-gradient(150deg,#12818a,#0a4a51);color:#fff;font-family:Georgia,serif;font-size:28px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pr-doc .avatar img{width:100%;height:100%;object-fit:cover}.pr-doc h3{margin:0;font-size:19px}.pr-doc .dhead p{margin:2px 0;color:var(--mut);font-size:14px}
+.pr-live{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 10px;padding:9px 12px;border-radius:12px;background:#eaf7ef;color:var(--ok);font-size:14px;font-weight:700}
+.pr-live span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:currentColor}
+.pr-live b{flex:none;font-size:12px;background:#fff;border-radius:99px;padding:3px 10px}.pr-live.break{background:var(--warn);color:#8a6100}.pr-live.closed{background:#fdeaea;color:var(--bad)}
+.pr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));margin:0 0 10px;border:1px solid var(--line);border-radius:14px;text-align:center}
+.pr-stats div{padding:10px 4px;border-left:1px solid var(--line)}.pr-stats div:first-child{border-left:0}
+.pr-stats dt{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}.pr-stats dd{margin:2px 0 0;font-weight:800;font-size:16px;color:var(--top)}
+.pr-doc .pr-line{margin:0 0 6px;font-size:13px;color:var(--mut)}.pr-doc .btn.full{margin-top:8px;min-height:50px;border-radius:14px;background:linear-gradient(180deg,#12707a,#0a4a51)}
+
+/* clinic page: days and free times */
+.pr-days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.pr-days .tab{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:62px;padding:8px 6px;border-radius:14px;line-height:1.2}
+.pr-days .tab b{font-size:20px}.pr-days .tab small{font-size:11px;font-weight:600;opacity:.75}
+.pr-part{margin-top:14px}
+.pr-part h4{display:flex;justify-content:space-between;margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.pr-part h4 span{letter-spacing:0}
+.pr-part .slots{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+.pr-part .sl{white-space:nowrap;color:var(--top)}.pr-part .sl[aria-pressed=true]{color:#fff}
+.pr-days .tab[aria-selected=true] small{color:#fff;opacity:.85}
+
+/* patient: bell in the top bar and its list */
+.ib.bell{position:relative}.ib.bell .badge{top:-4px;right:-4px}
+.pr-notes{list-style:none;margin:0;padding:0;max-height:55vh;overflow-y:auto}
+.pr-notes a{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.pr-notes b{font-size:14px;font-weight:600}.pr-notes small{color:var(--mut);font-size:12px}
+dialog.sheet.side{width:min(86%,380px);height:100dvh;max-height:100dvh;margin:0 0 0 auto;border-radius:20px 0 0 20px}
+dialog.sheet.side[open]{animation:slide-left .2s ease-out}
+dialog.sheet.side .sheet-in::before{display:none}
+dialog.sheet.side .sheet-in{padding-top:calc(16px + env(safe-area-inset-top))}
+dialog.sheet.side .pr-notes{max-height:calc(100dvh - 140px)}
+@keyframes slide-left{from{transform:translateX(100%)}}
+
+/* patient: my appointments */
+.ap-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--line)}
+.ap-seg button{min-height:44px;border:0;border-radius:11px;background:none;color:var(--ink);font:700 14px system-ui;cursor:pointer}
+.ap-seg button[aria-pressed=true]{background:var(--top);color:#fff}
+.card.ap{display:flex;flex-direction:column;gap:10px}.card.ap p{margin:0}
+.ap-head{display:flex;align-items:center;gap:12px}
+.ap-token{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;height:58px;border-radius:14px;background:var(--tint);color:var(--top)}
+.ap-token small{font-size:10px;font-weight:700;text-transform:uppercase}.ap-token b{font-size:22px;line-height:1.1}
+.ap-who{display:flex;flex:1;flex-direction:column;min-width:0}.ap-who b{font-size:16px}.ap-who small{color:var(--mut);font-size:13px}
+.ap-head .pill{align-self:flex-start}
+.ap-when{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 0 0;border-top:1px dashed var(--line);font-weight:700;font-size:14px}
+.ap-name{color:var(--mut);font-size:13px}
+.ap-btns{display:flex;gap:8px}.card .ap-btns>.btn{flex:1;margin:0;display:flex;align-items:center;justify-content:center}
+.card.ap-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:32px 20px;text-align:center}
+.ap-empty i{display:grid;place-items:center;width:80px;height:80px;border-radius:50%;background:var(--bg);font-style:normal;font-size:36px}
+.ap-empty h3{margin:0;font-size:16px}
+.navdot{position:absolute;top:4px;right:calc(50% - 18px);width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#16a34a;animation:navdot 1.6s ease-in-out infinite}
+.navdot.live{background:#dc2626}
+@keyframes navdot{50%{opacity:.35}}

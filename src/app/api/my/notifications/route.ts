@@ -6,7 +6,9 @@ export async function GET(req: Request) {
   const s = await getSession(req);
   if (!s) return fail("LOGIN_REQUIRED", 401);
   if (!dbEnabled()) return fail("NO_DB", 503);
-  const list = await notificationsOf(s.mobile, s.clinicId);
+  // only the last two days are shown
+  const since = Date.now() - 48 * 3600000;
+  const list = (await notificationsOf(s.mobile, s.clinicId)).filter((n) => new Date(n.created_at).getTime() >= since);
   return json({ unread: list.filter((n) => !n.read_at).length, notifications: list });
 }
 

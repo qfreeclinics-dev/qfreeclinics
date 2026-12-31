@@ -21,12 +21,13 @@ export function Bar({ title, back, right }: { title: string; back?: string; righ
   );
 }
 
-export function Page({ title, back, right, tabs, children }: { title: string; back?: string; right?: ReactNode; tabs?: string; children: ReactNode }) {
+export function Page({ title, back, right, tabs, bottom, children }: { title: string; back?: string; right?: ReactNode; tabs?: string; bottom?: ReactNode; children: ReactNode }) {
   return (
     <>
       <Bar title={title} back={back} right={right} />
-      <main className={"wrap" + (tabs ? " withtabs" : "")}>{children}</main>
+      <main className={"wrap" + (tabs || bottom ? " withtabs" : "")}>{children}</main>
       {tabs && <StaffTabs id={tabs} />}
+      {bottom}
     </>
   );
 }

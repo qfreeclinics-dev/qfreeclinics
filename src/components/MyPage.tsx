@@ -6,38 +6,29 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, dayLabel } from "./client";
 import { useApp } from "./AppProvider";
-import { logoutHome } from "./home";
-import { Card, MoreButton, Page, Skeleton } from "./ui";
+import { MoreButton, Page, Skeleton } from "./ui";
 import PushPrompt from "./PushPrompt";
+import { NoticeBell, PatientTabs } from "./PatientNav";
 
 interface Appt { code: string; number: number; name: string; day: string; time: string | null; status: string; cancelReason: string | null; clinic: string; clinicSlug: string; doctor: string; speciality: string | null }
-interface Notice { id: number; title: string; body: string; url: string | null; created_at: string; read_at: string | null }
+type Group = "up" | "done" | "cancelled";
 interface My { mobile: string; name: string | null; home: string | null; upcoming: Appt[]; history: Appt[]; more: boolean; next: number }
 
-/** The patient's own page: upcoming appointments, history of every visit, and notifications. */
+/** The patient's own page: upcoming appointments and the history of every visit. */
 export default function MyPage() {
   const { t } = useApp();
   const router = useRouter();
   const [my, setMy] = useState<My | null>(null);
-  const [notes, setNotes] = useState<Notice[]>([]);
-  const [unread, setUnread] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"up" | "hist" | "notes">("up");
+  const [group, setGroup] = useState<Group>("up");
 
   useEffect(() => {
     void (async () => {
       const r = await api<My>("/api/my");
       if (r.error === "LOGIN_REQUIRED") return router.replace("/login?next=/my");
       if (r.ok) setMy(r.data);
-      const n = await api<{ notifications: Notice[]; unread: number }>("/api/my/notifications");
-      if (n.ok) { setNotes(n.data.notifications); setUnread(n.data.unread); }
     })();
   }, [router]);
-
-  async function openNotes() {
-    setTab("notes");
-    if (unread > 0) { await api("/api/my/notifications", "POST"); setUnread(0); }
-  }
 
   /** The history comes 20 at a time, so a patient with years of visits still opens the page fast. */
   async function loadMore() {
@@ -48,46 +39,53 @@ export default function MyPage() {
     if (r.ok) setMy({ ...my, history: [...my.history, ...r.data.history], more: r.data.more, next: r.data.next });
   }
 
-  async function logout() {
-    router.replace(await logoutHome());
-  }
-
   const card = (a: Appt) => (
-    <Card key={a.code + a.number}>
-      <Link className="item" href={`/t/${a.code}`}>
-        <div className="tk">{tokenNo(a.number)}</div>
-        <div className="who">
-          <b>{a.clinic}</b>
-          <small>{a.doctor}{a.speciality ? ` · ${a.speciality}` : ""}</small>
-          <small>{dayLabel(a.day)}{a.time ? ` · ${to12(a.time)}` : ""}</small>
-          {a.status === "cancelled" && a.cancelReason !== null && <small className="err">{t("byClinic")}{a.cancelReason ? `: ${a.cancelReason}` : ""}</small>}
+    <section className="card ap" key={a.code + a.number}>
+      <div className="ap-head">
+        <div className="ap-token"><small>{t("apToken")}</small><b>{tokenNo(a.number)}</b></div>
+        <div className="ap-who">
+          <b>{a.doctor}</b>
+          <small>{[a.speciality, a.clinic].filter(Boolean).join(" · ")}</small>
         </div>
         <span className={"pill " + (a.status === "done" ? "active" : a.status === "cancelled" ? "suspended" : "pending")}>{t("tk_" + a.status)}</span>
-      </Link>
-    </Card>
+      </div>
+      <div className="ap-when">
+        <span>📅 {dayLabel(a.day)}</span>
+        {a.time && <span>🕒 {to12(a.time)}</span>}
+      </div>
+      <p className="ap-name">{a.name}</p>
+      {a.status === "cancelled" && a.cancelReason !== null && <p className="err">{t("byClinic")}{a.cancelReason ? `: ${a.cancelReason}` : ""}</p>}
+      <div className="ap-btns">
+        <Link className="btn ghost" href={`/t/${a.code}`}>{t("openToken")}</Link>
+        {group !== "up" && <Link className="btn" href={`/c/${a.clinicSlug}`}>{t("apAgain")}</Link>}
+      </div>
+    </section>
   );
 
-  if (!my) return <Page title={t("myAppointments")} back="/"><Skeleton /></Page>;
+  if (!my) return <Page title={t("myAppointments")}><Skeleton /></Page>;
+  const lists: Record<Group, Appt[]> = {
+    up: my.upcoming,
+    done: my.history.filter((a) => a.status !== "cancelled"),
+    cancelled: my.history.filter((a) => a.status === "cancelled"),
+  };
+  const shown = lists[group];
   return (
-    <Page title={t("myAppointments")} back={my.home ? `/c/${my.home}` : "/"}>
-      <p className="muted center">{my.name ? `${my.name} · ` : ""}{my.mobile}</p>
+    <Page title={t("myAppointments")} right={<NoticeBell />} bottom={<PatientTabs slug={my.home} on="my" />}>
       <PushPrompt />
-      <div className="tabs">
-        <button className="tab" aria-selected={tab === "up"} onClick={() => setTab("up")}>{t("upcoming")} ({my.upcoming.length})</button>
-        <button className="tab" aria-selected={tab === "hist"} onClick={() => setTab("hist")}>{t("history")}</button>
-        <button className="tab" aria-selected={tab === "notes"} onClick={openNotes}>🔔 {t("notifications")}{unread ? ` (${unread})` : ""}</button>
+      <div className="ap-seg">
+        {([["up", "upcoming"], ["done", "apDone"], ["cancelled", "apCancelled"]] as const).map(([g, key]) => (
+          <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}>{t(key)}{g === "up" && my.upcoming.length ? ` (${my.upcoming.length})` : ""}</button>
+        ))}
       </div>
-      {tab === "up" && (my.upcoming.length ? my.upcoming.map(card) : <Card><p className="muted">{t("noUpcoming")}</p></Card>)}
-      {tab === "hist" && (my.history.length ? my.history.map(card) : <Card><p className="muted">{t("noHistory")}</p></Card>)}
-      {tab === "hist" && my.more && <MoreButton onClick={loadMore} busy={busy} label={t("showMore")} />}
-      {tab === "notes" && (notes.length ? notes.map((n) => (
-        <Card key={n.id}>
-          <Link className="item" href={n.url ?? "/my"}>
-            <div className="who"><b>{n.body}</b><small>{new Date(n.created_at).toLocaleDateString("en-GB").replaceAll("/", "-")}, {new Date(n.created_at).toLocaleTimeString("en-IN", { timeStyle: "short" })}</small></div>
-          </Link>
-        </Card>
-      )) : <Card><p className="muted">{t("noNotifications")}</p></Card>)}
-      <button className="btn ghost full" onClick={logout}>{t("logout")}</button>
+      {shown.map(card)}
+      {shown.length === 0 && (
+        <section className="card ap-empty">
+          <i aria-hidden="true">{group === "up" ? "🗓️" : group === "done" ? "🏁" : "🚫"}</i>
+          <h3>{t(group === "up" ? "noUpcoming" : group === "done" ? "noHistory" : "apNoCancelled")}</h3>
+          {group === "up" && my.home && <Link className="btn full" href={`/c/${my.home}`}>{t("cp_book")}</Link>}
+        </section>
+      )}
+      {group !== "up" && my.more && <MoreButton onClick={loadMore} busy={busy} label={t("showMore")} />}
     </Page>
   );
 }

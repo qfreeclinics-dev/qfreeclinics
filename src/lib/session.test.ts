@@ -13,7 +13,7 @@ test("tampered or expired sessions are refused", async () => {
   assert.equal(await readSession(body + "x." + sig), null);
   assert.equal(await readSession(body + "." + sig.slice(0, -2) + "AA"), null);
   assert.equal(await readSession(null), null);
-  const old = await createSession("9876543210", null, Date.now() - 40 * 86400000);
+  const old = await createSession("9876543210", null, Date.now() - 61 * 86400000);
   assert.equal(await readSession(old), null);
 });
 

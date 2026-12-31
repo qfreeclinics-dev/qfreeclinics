@@ -13,6 +13,7 @@ import LoginBox from "./LoginBox";
 import PushPrompt from "./PushPrompt";
 import ClinicSkeleton from "./ClinicSkeleton";
 import PoweredBy from "./PoweredBy";
+import { NoticeBell, PatientTabs } from "./PatientNav";
 import { rememberClinic } from "./home";
 import type { ClinicView, DoctorView, Slot } from "@/lib/types";
 import { mobileInput } from "@/lib/validate";
@@ -139,11 +140,6 @@ export default function PatientClinic({ slug }: { slug: string }) {
     void loadSlots();
   }
 
-  async function logout() {
-    await api("/api/auth/logout", "POST");
-    await loadMe();
-  }
-
   if (!data) {
     return <Page title={t("appName")}>{error ? <Card><Msg text={err(error)} /></Card> : <ClinicSkeleton />}</Page>;
   }
@@ -165,13 +161,27 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const phones = [...new Set([data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x)))];
   const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
 
+  const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const dayTabs = (
-    <div className="tabs">
-      {dayList.map((d) => (
-        <button key={d} className="tab" aria-selected={day === d} onClick={() => setDay(d)}>{data.closed.some((c) => c.day === d) ? "🔒 " : ""}{dayLabel(d)}</button>
-      ))}
+    <div className="pr-days">
+      {dayList.map((d) => {
+        const [week, ...date] = dayLabel(d).split(" ");
+        const closed = data.closed.some((c) => c.day === d);
+        return (
+          <button key={d} type="button" className={"tab" + (closed ? " off" : "")} aria-selected={day === d} aria-label={dayLabel(d)} onClick={() => setDay(d)}>
+            <small>{week}</small>
+            <b>{Number(d.slice(8))}</b>
+            <small>{closed ? "🔒" : new Date(d + "T00:00:00Z").toLocaleString("en-IN", { month: "short", timeZone: "UTC" })}</small>
+          </button>
+        );
+      })}
     </div>
   );
+  // only the free times are shown, under the part of the day they fall in
+  const free = slots?.slots.filter((s) => s.free) ?? [];
+  const parts = ([["morning", "00:00", "12:00"], ["afternoon", "12:00", "16:00"], ["evening", "16:00", "24:00"]] as const)
+    .map(([key, from, to]) => ({ key, list: free.filter((s) => s.time >= from && s.time < to) }))
+    .filter((p) => p.list.length > 0);
   // why nothing can be booked on the chosen day (full, leave, clinic closed)
   const dayStatus = (
     <>
@@ -204,11 +214,11 @@ export default function PatientClinic({ slug }: { slug: string }) {
   );
 
   return (
-    <Page title={t("appName")}>
-      <div className="cp-hero">
-        {data.logoVersion > 0 ? <img className="cp-logo" src={`/api/public/clinic/${slug}/logo?v=${data.logoVersion}`} alt="" /> : <div className="cp-logo">🏥</div>}
+    <Page title={t("appName")} right={loggedIn ? <NoticeBell /> : undefined} bottom={loggedIn ? <PatientTabs slug={slug} on="home" /> : undefined}>
+      <div className="cp-hero prem">
+        {data.logoVersion > 0 ? <img className="cp-logo" src={`/api/public/clinic/${slug}/logo?v=${data.logoVersion}`} alt="" /> : <div className="cp-logo mono" aria-hidden="true">{initials}</div>}
         <h2>{data.name}</h2>
-        {place && <p>📍 {place}</p>}
+        {place && <p className="pr-place">{place}</p>}
         {(data.specialities?.length ?? 0) > 0 && (
           <div className="cp-specs" role="list" aria-label={t("specialitiesTitle")}>
             {data.specialities!.map((s) => <span role="listitem" key={s}>{s}</span>)}
@@ -221,28 +231,22 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {phones.length > 0 && (
-        <div className="phones">{phones.map((n) => <a key={n} href={`tel:${n}`}><span aria-hidden="true">📞</span>{n.replace(/^([6-9]\d{4})(\d{5})$/, "$1 $2")}</a>)}</div>
-      )}
+      <div className="pr-quick">
+        {phones.map((n) => (
+          <a key={n} href={`tel:${n}`}><i aria-hidden="true">📞</i><span><small>{t("callClinic")}</small><b>{n.replace(/^([6-9]\d{4})(\d{5})$/, "$1 $2")}</b></span></a>
+        ))}
+        {place && (
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.name + ", " + place)}`} target="_blank" rel="noreferrer">
+            <i aria-hidden="true">📍</i><span><small>{t("findUs")}</small><b>{t("directions")}</b></span>
+          </a>
+        )}
+      </div>
 
       {!data.accepting && <Card tone="warn"><p>{t("notAccepting")}</p></Card>}
 
-      {loggedIn && (
-        <Card>
-          <p className="hint">{t("loggedInAs", { mobile: me?.mobile ?? "" })}</p>
-          {staff && (
-            <Link className="btn full" href={`/clinic/${staff.id}`}>{t("openStaff", { role: t("role_" + staff.role) })}</Link>
-          )}
-          <div className="two">
-            <Link className="btn sm ghost" href="/my">{t("myAppointments")}</Link>
-            <button className="btn sm ghost" onClick={logout}>{t("logout")}</button>
-          </div>
-        </Card>
-      )}
+      {loggedIn && staff && <Link className="btn full" href={`/clinic/${staff.id}`}>{t("openStaff", { role: t("role_" + staff.role) })}</Link>}
 
       {loggedIn && <PushPrompt />}
-
-      <InstallApp slug={slug} logoVersion={data.logoVersion} name={data.appName || data.name} />
 
       <ol className="cp-steps">
         <li><b>1</b>{t("cp_step1")}</li>
@@ -250,7 +254,8 @@ export default function PatientClinic({ slug }: { slug: string }) {
         <li><b>3</b>{t("cp_step3")}</li>
       </ol>
 
-      {last.length > 0 && (
+      {/* a guest has no "My appointments", so this is their way back to the token */}
+      {me && !loggedIn && last.length > 0 && (
         <Card tone="ok">
           {last.map((x) => (
             <p key={x.code} className="mytk">
@@ -261,35 +266,39 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </Card>
       )}
 
-      <div id="doctors" className="cp-anchor">
-      <Card title={t("chooseDoctor")}>
+      <div id="doctors" className="cp-anchor pr-docs">
+        <h2 className="pr-title">{t("chooseDoctor")}</h2>
         {data.doctors.length === 0 && <p className="muted">{t("noDoctorsNurse")}</p>}
         {data.doctors.map((d) => (
-          <div key={d.id} className={"dcard" + (did === d.id ? " on" : "")}>
+          <article key={d.id} className={"pr-doc" + (did === d.id ? " on" : "")}>
             <div className="dhead">
               <div className="avatar" aria-hidden="true">{d.photoVersion > 0 ? <img loading="lazy" decoding="async" src={`/api/public/doctor/${d.id}/photo?v=${d.photoVersion}`} alt="" /> : d.name.replace(/^dr\.?\s*/i, "").trim().slice(0, 1).toUpperCase()}</div>
               <div>
-                <h3>{d.name}{d.accepting && !d.full && !!d.left && <span className="muted"> ({t("nLeft", { n: d.left })})</span>}</h3>
-                <p className="muted">{[d.gender ? t("g_" + d.gender) : null, d.speciality, d.qualification].filter(Boolean).join(" · ")}</p>
+                <h3>{d.name}</h3>
+                <p>{[d.speciality, d.qualification].filter(Boolean).join(" · ")}</p>
                 <Link className="dp-link" href={`/c/${slug}/d/${d.id}`}>{t("dp_view")} ›</Link>
               </div>
             </div>
-            <div className="meta">
-              {d.experienceYears !== null && <span>{t("yearsExp", { n: d.experienceYears })}</span>}
-              {d.fee !== null && <span>₹{d.fee}</span>}
-              {d.languages && <span>🗣 {d.languages}</span>}
-              <span>{t("minPerPatient", { n: d.consultMinutes })}</span>
+            <div className={"pr-live " + d.state}>
+              <span>{d.state !== "open" ? t("state_" + d.state) : d.serving === null && !d.waiting ? t("noQueueNow") : t("liveNow", { s: d.serving === null ? "–" : d.servingExtra ? `${tokenNo(d.serving)} (${t("extraPill")})` : tokenNo(d.serving), w: d.waiting })}</span>
+              {d.accepting && !d.full && !!d.left && <b>{t("nLeft", { n: d.left })}</b>}
             </div>
-            {d.about && <p>{d.about}</p>}
-            {d.hours && <p>🕒 {d.hours}</p>}
+            <dl className="pr-stats">
+              {d.experienceYears !== null && <div><dt>{t("statExp")}</dt><dd>{t("statYears", { n: d.experienceYears })}</dd></div>}
+              {d.fee !== null && <div><dt>{t("statFee")}</dt><dd>₹{d.fee}</dd></div>}
+              <div><dt>{t("statVisit")}</dt><dd>{d.consultMinutes} {t("minShort")}</dd></div>
+            </dl>
+            {d.about && <p className="pr-line">{d.about}</p>}
+            {d.hours && <p className="pr-line">🕒 {d.hours}</p>}
+            {d.languages && <p className="pr-line">🗣 {d.languages}</p>}
             {d.onlinePaused && <p className="hint">⏸ {t("onlinePaused")}</p>}
-            <p className="hint">{d.state === "open" ? t("liveNow", { s: d.serving === null ? "–" : d.servingExtra ? `${tokenNo(d.serving)} (${t("extraPill")})` : tokenNo(d.serving), w: d.waiting }) : t("state_" + d.state)}</p>
             {d.shortBreak && <p className="hint">☎ {d.shortBreak.active ? t("breakBannerNow", { until: d.shortBreak.until }) : t("breakBannerLater", { from: d.shortBreak.from, until: d.shortBreak.until })}</p>}
             <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t(data.directBooking ? "cp_book" : "checkSlots")}</button>
-          </div>
+          </article>
         ))}
-      </Card>
       </div>
+
+      <InstallApp slug={slug} logoVersion={data.logoVersion} name={data.appName || data.name} />
 
       {doc && direct && (
         // date, name and mobile in one card; the time is chosen for the patient
@@ -326,13 +335,16 @@ export default function PatientClinic({ slug }: { slug: string }) {
           )}
           {queue && slots?.slots.some((s) => s.free) && <p className="hint">{t("cp_orPick")}</p>}
           {dayStatus}
-          {slots !== null && slots.slots.length > 0 && (
-            <div className="slots">
-              {slots.slots.map((s) => (
-                <button key={s.at} className="sl" aria-pressed={at === s.at} disabled={!s.free} onClick={() => { setAt(s.at); toForm(); }}>{to12(s.time)}</button>
-              ))}
-            </div>
-          )}
+          {parts.map((p) => (
+            <section key={p.key} className="pr-part">
+              <h4>{t("part_" + p.key)}<span>{p.list.length}</span></h4>
+              <div className="slots">
+                {p.list.map((s) => (
+                  <button key={s.at} type="button" className="sl" aria-pressed={at === s.at} onClick={() => { setAt(s.at); toForm(); }}>{to12(s.time)}</button>
+                ))}
+              </div>
+            </section>
+          ))}
         </Card>
         </div>
       )}

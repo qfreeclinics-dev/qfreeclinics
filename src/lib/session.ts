@@ -3,7 +3,7 @@
 // Nothing is stored on the server, so it works without a database. To log everyone out, change SESSION_SECRET.
 
 export const SESSION_COOKIE = "ct_session";
-export const SESSION_DAYS = 30;
+export const SESSION_DAYS = 60;
 
 const enc = new TextEncoder();
 

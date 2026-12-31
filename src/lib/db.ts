@@ -713,6 +713,11 @@ export async function closeDemoRequest(id: number): Promise<void> {
   await rest(`notifications?id=eq.${id}&mobile=eq.${DEMO_BOX}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ read_at: new Date().toISOString() }) });
 }
 
+/** The name the person saves on their profile page: replaces what was there. */
+export async function saveUserName(mobile: string, name: string) {
+  await rest(`users?mobile=eq.${q(mobile)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ name }) });
+}
+
 // App-wide settings live in the users table under a name that no mobile number can be, so no new table is needed.
 export async function readSetting(key: string): Promise<string | null> {
   const res = await rest(`users?mobile=eq.setting:${key}&select=name&limit=1`);
