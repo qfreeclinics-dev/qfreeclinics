@@ -1,7 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Card } from "./ui";
+
+// "Later" keeps the box away until the next day
+const LATER_KEY = "ct_install_later";
+const LATER_MS = 24 * 3600000;
+const putOff = () => {
+  try {
+    return Date.now() - Number(localStorage.getItem(LATER_KEY) ?? 0) < LATER_MS;
+  } catch {
+    return false;
+  }
+};
 
 interface InstallEvent extends Event {
   prompt: () => Promise<void>;
@@ -51,6 +62,39 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
     };
   }, [slug, logoVersion, name]);
 
+  // on the clinic's page a box asks once a day; only where installing is possible (an install event, or an iPhone)
+  const [asking, setAsking] = useState(false);
+  const box = useRef<HTMLDialogElement>(null);
+  const canAsk = !compact && !standalone && !installed && (Boolean(ev) || ios);
+  useEffect(() => {
+    if (!canAsk || putOff()) return;
+    const timer = setTimeout(() => setAsking(true), 1500); // the page is seen first
+    return () => clearTimeout(timer);
+  }, [canAsk]);
+  useEffect(() => {
+    const d = box.current;
+    if (asking && d && !d.open) d.showModal();
+  }, [asking]);
+
+  function later() {
+    try {
+      localStorage.setItem(LATER_KEY, String(Date.now()));
+    } catch {
+      /* storage blocked */
+    }
+    setAsking(false);
+  }
+
+  async function installNow() {
+    if (!ev) return;
+    await ev.prompt();
+    const c = await ev.userChoice;
+    if (c.outcome === "accepted") setInstalled(true);
+    else later();
+    setAsking(false);
+    setEv(null);
+  }
+
   if (standalone) return null;
   if (installed) return <Card tone="ok"><p>✅ {t("installDone")}</p></Card>;
   // on the token page it is one button, with the steps only when asked
@@ -79,9 +123,25 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
       </div>
     );
   return (
+    <>
+    {asking && (
+      // closes with the Android back key too, which counts as "Later"
+      <dialog ref={box} className="ask" aria-labelledby="install-title" onClose={later}>
+        {logoVersion > 0 ? <img className="ask-logo" src={`/api/public/clinic/${slug}/logo?v=${logoVersion}`} alt="" /> : <div className="ask-icon" aria-hidden="true">📲</div>}
+        <p id="install-title">{t("installAsk", { name })}</p>
+        {!ev && (
+          <ol className="push-why">
+            {["installIos1", "installIos2", "installIos3"].map((k) => <li key={k}>{t(k)}</li>)}
+          </ol>
+        )}
+        <div className={ev ? "ask-row" : ""}>
+          <button type="button" className={"btn ghost" + (ev ? "" : " full")} onClick={later}>{t("pushLater")}</button>
+          {ev && <button type="button" className="btn" onClick={installNow}>{t("installNow")}</button>}
+        </div>
+      </dialog>
+    )}
     <Card tone="info">
       <p><b>📲 {t("installApp")}</b></p>
-      <p className="hint">{t("installHint")}</p>
       <button
         className="btn full"
         aria-expanded={steps}
@@ -102,5 +162,6 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
         </ol>
       )}
     </Card>
+    </>
   );
 }
