@@ -600,6 +600,11 @@ export async function getLeave(clinicId: number, id: number): Promise<LeaveRow |
  * Moves a request out of `from` into a new status. The filter on the old status makes it safe if two people press at once:
  * only the first one changes a row (returns true).
  */
+/** Takes dates out of a request (the leave on them was cancelled). */
+export async function setLeaveDays(id: number, days: string[]): Promise<void> {
+  await rest(`leave_requests?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ days }) });
+}
+
 export async function setLeaveStatus(id: number, from: LeaveStatus, patch: { status: LeaveStatus; decided_by: string; decision_note?: string | null; cancelled_tokens?: number }): Promise<boolean> {
   const res = await rest(`leave_requests?id=eq.${id}&status=eq.${from}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...patch, decided_at: new Date().toISOString() }) });
   return ((await res.json()) as unknown[]).length === 1;

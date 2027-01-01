@@ -121,6 +121,7 @@ body{background:#fff}
 .cd.weekly{background:#e6f6ec;color:var(--ok)}
 .cd.custom{background:#e3f0ff;color:#1b5fb0}
 .cd.leave{background:#fdeaea;color:var(--bad)}
+.cd.leave:disabled{opacity:1}
 .cd.off{background:#eee;color:#888}
 .cd.sel{border-color:var(--top)}
 .legend{font-size:12px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -488,6 +489,7 @@ dialog.sheet::backdrop{background:rgba(10,35,38,.55)}
 .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.counts>*{padding:10px 2px;border:0;border-radius:12px;background:var(--bg);color:inherit;font:inherit}.counts button{cursor:pointer}.counts button[aria-expanded=true]{box-shadow:0 0 0 2px var(--top) inset}.counts b{display:block;font-size:28px;line-height:1.1;color:var(--top)}.counts span{font-size:12px;font-weight:600;color:var(--mut)}.counts .c-seen{background:#e6f6ec}.counts .c-seen b{color:var(--ok)}.counts .c-cancelledN{background:#fdeaea}.counts .c-cancelledN b{color:var(--bad)}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.cardhead h2{margin:0}
 .dots{flex:none;width:44px;height:40px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--top);font-size:22px;font-weight:800;cursor:pointer}
+.dots:disabled{opacity:.35;cursor:default}
 /* bottom sheets */
 dialog.sheet .sheet-in::before{content:"";align-self:center;width:40px;height:4px;border-radius:99px;background:var(--line);margin:-6px 0 0}
 .sheet-head b{font-size:19px}.sheet-head small{font-weight:600;font-size:13px}
@@ -557,6 +559,8 @@ html.splashing .splash{position:fixed;inset:0;z-index:1000;display:flex;flex-dir
 .prem .cp-actions{position:relative;z-index:1;margin-top:14px}.prem .cp-actions .btn{border-radius:14px;min-height:52px}
 .prem .cp-actions .btn.big{background:linear-gradient(180deg,#ffd166,#f5a800);color:#2b2000;box-shadow:0 8px 20px rgba(245,168,0,.35)}
 .prem .cp-actions .cp-login{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+/* equal halves; on a narrow phone the booking text keeps its one line and Login takes what is left */
+.prem .cp-actions .btn{white-space:nowrap;padding-left:12px;padding-right:12px}.prem .cp-actions .btn,.prem .cp-actions .btn.big{flex:1 1 0}.prem .cp-actions .btn.big{font-size:clamp(14px,4.4vw,16px)}
 .pr-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .pr-quick a{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px;border-radius:16px;background:#fff;color:var(--ink);text-decoration:none;box-shadow:0 6px 18px rgba(13,60,66,.08)}
 .pr-quick i{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#e3f0f1;font-style:normal}
@@ -649,3 +653,20 @@ a,button,label,select,summary{touch-action:manipulation}
 .entering{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:var(--bg)}
 .entering i{width:48px;height:48px;border:5px solid var(--line);border-top-color:var(--top);border-radius:50%;animation:spin .8s linear infinite}
 .ask-logo{display:block;width:72px;height:72px;margin:0 auto 12px;border-radius:18px;border:1px solid var(--line)}
+.action:disabled{opacity:.45;cursor:default}
+/* online booking switched off: one small strip in place of the booking button, with a small call link */
+.offnote{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff7e6;color:#5a4300}
+.offnote div{flex:1;min-width:0}.offnote b{display:block;font-size:14px}.offnote p{margin:1px 0 0;font-size:12px;line-height:1.35}
+.offnote a{flex:none;padding:7px 12px;border-radius:99px;border:1px solid #e3c678;background:#fff;color:var(--top);font-size:13px;font-weight:700;text-decoration:none}
+/* settings: the online booking switches as one tidy list, every row the same height with its icon, name and switch in line */
+.switchlist{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.switchlist .action{width:100%;margin:0;min-height:64px;padding:10px 12px;border:0;border-radius:0;box-shadow:none;align-items:center;text-align:left}
+.switchlist .action+.action{border-top:1px solid var(--line)}
+.switchlist .action>span{flex:1;min-width:0}
+/* today's counts: every number on one line and every label right under it, whether the box opens a list or not */
+.counts>*{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0}.counts span{line-height:1.25}
+/* one line each on narrow phones: a count never drops under its name */
+.segs button{white-space:nowrap;padding:0 2px;font-size:clamp(12px,3.7vw,14px)}
+.counts span{white-space:nowrap;font-size:clamp(10.5px,3.2vw,12px)}
+/* call and directions boxes: two to a row; one left over (directions under two numbers) keeps its size and sits in the middle */
+.pr-quick{display:flex;flex-wrap:wrap;justify-content:center}.pr-quick a{flex:0 1 max(150px,calc(50% - 5px));justify-content:center}

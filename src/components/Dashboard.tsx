@@ -77,6 +77,9 @@ export default function Dashboard({ id }: { id: string }) {
   const shown = tab === "line" ? booked : tab === "wait" ? extras : data.skipped;
   const owner = data.role === "owner" || data.role === "super";
   const active = c.status === "active" && Boolean(d?.active);
+  const onLeave = Boolean(data.onLeave);
+  // tokens can be given: the doctor is on the plan and is not on leave today
+  const giving = active && !onLeave;
   const onBreak = Boolean(d && breakMinutesLeft(d, Date.now()) > 0);
   const paused = data.paused ?? { online: false, walkin: false };
 
@@ -95,6 +98,14 @@ export default function Dashboard({ id }: { id: string }) {
     if (!(await ask(t("confirmState", { doctor: d.name, state: t("state_" + state) }) + " " + t("stateHint_" + state)))) return;
     menu.current?.close();
     await setState(state);
+  }
+
+  async function resume() {
+    if (!d || !(await ask(t("confirmResume", { doctor: d.name })))) return;
+    setMsg(null);
+    const r = await api(`/api/clinic/${id}/resume`, "POST", { doctorId: d.id });
+    if (!r.ok) setMsg(err(r.error));
+    reload();
   }
 
   async function setState(state: QueueState) {
@@ -204,6 +215,14 @@ export default function Dashboard({ id }: { id: string }) {
           {d && (
             <>
               {active && <ShortBreak key={d.id} clinicId={id} doctor={d} onChange={() => { menu.current?.close(); reload(); }} />}
+              {/* here any time; on the page itself it shows only when the day is full */}
+              {giving && (
+                <button type="button" className="action" aria-haspopup="dialog" onClick={() => { menu.current?.close(); setForPatients(true); times.current?.showModal(); }}>
+                  <i aria-hidden="true">＋</i>
+                  <span><b>{t("extraForPatients")}</b><small>{t("extraForPatientsSub")}</small></span>
+                  <em aria-hidden="true">›</em>
+                </button>
+              )}
               {active && (
                 <div className="pausebox">
                   {(["online", "walkin"] as const).map((k) => (
@@ -226,7 +245,7 @@ export default function Dashboard({ id }: { id: string }) {
           <p>{owner ? t("noDoctorsOwner") : t("noDoctorsNurse")}</p>
           {owner && <Link className="btn full" href={`/clinic/${id}/doctors`}>{t("doctors")}</Link>}
         </Card>
-      ) : data.doctors.length > 1 && (
+      ) : (
         <div className="tabs" role="tablist">
           {data.doctors.map((x) => (
             <button key={x.id} role="tab" aria-selected={(sel ?? d?.id) === x.id} className={"tab" + (x.active ? "" : " off")} onClick={() => { setSel(x.id); setLast(null); }}>
@@ -244,16 +263,25 @@ export default function Dashboard({ id }: { id: string }) {
       {!switching && d && (
         <>
           {/* a break that is on or coming also shows on the page */}
-          {active && onBreak && <Card tone="warn"><ShortBreak key={d.id} clinicId={id} doctor={d} onChange={reload} /></Card>}
+          {giving && onBreak && <Card tone="warn"><ShortBreak key={d.id} clinicId={id} doctor={d} onChange={reload} /></Card>}
 
-          {active && d.queue_state !== "open" && (
+          {onLeave && (
+            <Card tone="warn">
+              <p>🏖 {t("leaveToday", { doctor: d.name })}</p>
+              {d.active && <button type="button" className="btn full" onClick={() => void resume()}>{t("cancelTodayLeave")}</button>}
+            </Card>
+          )}
+
+          {giving && d.queue_state !== "open" && (
             <Card tone="warn">
               <p>{t("stateHint_" + d.queue_state)}</p>
               <button type="button" className="btn full" onClick={() => void changeState("open")}>{t("openAgain")}</button>
             </Card>
           )}
 
-          {active && (paused.online || paused.walkin) && (
+          {giving && data.onlineStopped && <Card tone="warn"><p>⏸ {t("onlineOffDesk")}</p></Card>}
+
+          {giving && (paused.online || paused.walkin) && (
             <Card tone="warn">
               <p>⏸ {[paused.online && t("onlineIsPaused"), paused.walkin && t("walkinIsPaused")].filter(Boolean).join(" · ")}</p>
               <button type="button" className="btn full ghost" onClick={() => menu.current?.showModal()}>{t("changePause")}</button>
@@ -263,7 +291,7 @@ export default function Dashboard({ id }: { id: string }) {
           <section className="card">
             <div className="cardhead">
               <h2>{t("addPatient")}{data.slotsLeft !== null && data.slotsLeft !== undefined && ` (${t("nLeft", { n: data.slotsLeft })})`}</h2>
-              <button type="button" className="dots" aria-haspopup="dialog" aria-label={t("menu")} onClick={() => menu.current?.showModal()}>⋮</button>
+              <button type="button" className="dots" disabled={onLeave} aria-haspopup="dialog" aria-label={t("menu")} onClick={() => menu.current?.showModal()}>⋮</button>
             </div>
             <form ref={walkinForm} onSubmit={(e) => void walkin(e)}>
               <div className="two">
@@ -271,8 +299,8 @@ export default function Dashboard({ id }: { id: string }) {
                 <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(mobileInput(e.target.value))} /></label>
               </div>
               {wMobile && <label className="check wa-same"><input type="checkbox" checked={onWa} onChange={(e) => setOnWa(e.target.checked)} /><span>{t("sameWa")}</span></label>}
-              <button className="btn full" disabled={busy || !active || paused.walkin}>{t("issueToken")}</button>
-              {active && (
+              <button className="btn full" disabled={busy || !giving || paused.walkin}>{t("issueToken")}</button>
+              {giving && (
                 <div className="extra">
                   {needExtra && <p className="hint">{t("extraHint")}</p>}
                   <button type="button" data-check className="btn full ghost" disabled={busy || paused.walkin} onClick={async (e) => walkinForm.current?.reportValidity() && (await ask(t("confirmExtra", { name: wName }))) && void walkin(e, true)}>{t("addToWaiting")}</button>
@@ -280,7 +308,7 @@ export default function Dashboard({ id }: { id: string }) {
               )}
             </form>
             {/* more bookable times: needed only when the day is full */}
-            {active && (needExtra || (data.slotsLeft !== null && data.slotsLeft !== undefined && data.slotsLeft <= 0)) && (
+            {giving && (needExtra || (data.slotsLeft !== null && data.slotsLeft !== undefined && data.slotsLeft <= 0)) && (
               <>
                 <button type="button" className="action more" aria-haspopup="dialog" onClick={() => { setForPatients(true); times.current?.showModal(); }}>
                   <i aria-hidden="true">＋</i>
@@ -346,7 +374,7 @@ export default function Dashboard({ id }: { id: string }) {
             <div className="counts">
               {([["issued", data.issued], ["seen", data.done], ["cancelledN", data.cancelled], ["avgMin", data.avgMinutes]] as const).map(([k, n]) => {
                 const list = k === "seen" ? "finished" : k === "cancelledN" ? "dropped" : null;
-                const body = <><b>{n}</b><span>{t(k)}{k === "issued" && data.slotsLeft !== null && data.slotsLeft !== undefined ? ` (${t("nLeft", { n: data.slotsLeft })})` : ""}{list && (past === list ? " ▴" : " ▾")}</span></>;
+                const body = <><b>{n}</b><span>{t(k)}{list && (past === list ? " ▴" : " ▾")}</span></>;
                 // seen and cancelled open their list; the other two are only numbers
                 return list ? (
                   <button key={k} type="button" className={"c-" + k} aria-expanded={past === list} onClick={() => setPast(past === list ? null : list)}>{body}</button>

@@ -7,7 +7,7 @@ import { getSession } from "@/lib/session";
 import { cleanName } from "@/lib/validate";
 
 const STATUS: Record<string, number> = {
-  NOT_FOUND: 404, NOT_ACTIVE: 403, EXPIRED: 403, NOT_STARTED: 403, CLINIC_CLOSED: 409, DOCTOR_INACTIVE: 403, FULL: 409, PAUSED: 409, ALREADY: 409, SLOT_TAKEN: 409, SLOT_UNAVAILABLE: 409, TOO_MANY: 429, CLOSED: 409, QUEUE_UNAVAILABLE: 409, NO_SLOT: 409,
+  NOT_FOUND: 404, NOT_ACTIVE: 403, EXPIRED: 403, NOT_STARTED: 403, CLINIC_CLOSED: 409, DOCTOR_INACTIVE: 403, FULL: 409, PAUSED: 409, ON_LEAVE: 409, ALREADY: 409, SLOT_TAKEN: 409, SLOT_UNAVAILABLE: 409, TOO_MANY: 429, CLOSED: 409, QUEUE_UNAVAILABLE: 409, NO_SLOT: 409,
 };
 
 /** A logged-in patient books a slot for themselves (the mobile number is the one they logged in with). */

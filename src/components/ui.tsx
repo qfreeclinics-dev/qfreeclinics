@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApp } from "./AppProvider";
+import { NoticeBell } from "./PatientNav";
 import StaffTabs from "./StaffTabs";
 
 export function Bar({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
@@ -24,7 +25,7 @@ export function Bar({ title, back, right }: { title: string; back?: string; righ
 export function Page({ title, back, right, tabs, bottom, children }: { title: string; back?: string; right?: ReactNode; tabs?: string; bottom?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <Bar title={title} back={back} right={right} />
+      <Bar title={title} back={back} right={right ?? (tabs ? <NoticeBell url={`/api/clinic/${tabs}/notifications`} /> : undefined)} />
       <main className={"wrap" + (tabs || bottom ? " withtabs" : "")}>{children}</main>
       {tabs && <StaffTabs id={tabs} />}
       {bottom}

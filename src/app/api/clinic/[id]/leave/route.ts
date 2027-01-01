@@ -1,9 +1,9 @@
 import { clinicAccess } from "@/lib/access";
-import { insertLeave, leavesOfClinic, openTokensOn, staffOfClinic } from "@/lib/db";
+import { daysOfDoctor, insertLeave, leavesOfClinic, openTokensOn, staffOfClinic } from "@/lib/db";
 import { fail, json, readJson } from "@/lib/http";
-import { cleanLeaveDays, cleanReason, takenLeaveDays } from "@/lib/leave";
+import { LEAVE_HORIZON, cleanLeaveDays, cleanReason, takenLeaveDays } from "@/lib/leave";
 import { tellOwners } from "@/lib/leaveOps";
-import { todayIST } from "@/lib/time";
+import { addDays, todayIST } from "@/lib/time";
 
 /**
  * Leave requests. The owner sees everybody's (and for a doctor's pending request, how many booked patients it would cancel).
@@ -25,7 +25,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     }
     requests.push({ ...r, affected });
   }
-  return json({ role: a.role, today, requests, pending: rows.filter((r) => r.status === "pending").length });
+  // a doctor's leave days however they were set: a request, "Finish for today" or the owner's calendar
+  const off = a.role === "doctor" && a.doctorId ? (await daysOfDoctor(a.doctorId, today, addDays(today, LEAVE_HORIZON))).filter((x) => x.kind === "leave") : [];
+  return json({ role: a.role, today, off: off.map((x) => ({ day: x.day, note: x.note })), requests, pending: rows.filter((r) => r.status === "pending").length });
 }
 
 /** A doctor or nurse asks for leave on one or more dates. It waits for the owner. */

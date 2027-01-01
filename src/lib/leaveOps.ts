@@ -1,6 +1,6 @@
 // Leave requests: what happens when a doctor or nurse asks, the owner decides, or the person cancels.
 // Server only. The checks of dates live in leave.ts (tested without a database).
-import { addNotification, daysOfDoctor, deleteSub, doctorById, doctorsOfClinic, openTokensOfClinicDay, openTokensOn, setDay, setLeaveStatus, staffOfClinic, subsOfMobile, setCancelReason, updateDoctor } from "./db.ts";
+import { addNotification, daysOfDoctor, deleteSub, doctorById, doctorsOfClinic, openTokensOfClinicDay, openTokensOn, setDay, setLeaveDays, setLeaveStatus, leavesOfClinic, staffOfClinic, subsOfMobile, setCancelReason, updateDoctor } from "./db.ts";
 import { futureDays, type LeaveRow } from "./leave.ts";
 import { pushConfigured, sendPush } from "./push.ts";
 import { applyAction, notify } from "./queueOps.ts";
@@ -124,4 +124,25 @@ export async function finishDay(c: ClinicRow, d: DoctorRow, reason: string): Pro
     await notify(c, d, { ...t, status: "cancelled" }, "finished", undefined, { reason });
   }
   return cancelled;
+}
+
+/**
+ * Today's leave is cancelled, however it was set (request, "Finish for today" or the calendar): booking opens again.
+ * Special hours of today stay. Patients already cancelled stay cancelled. The owner is told. false = not on leave today.
+ */
+export async function resumeToday(c: ClinicRow, d: DoctorRow, by: string): Promise<boolean> {
+  const today = todayIST();
+  const rows = await daysOfDoctor(d.id, today, today);
+  if (!rows.some((x) => x.kind === "leave")) return false;
+  await setDay(d.id, today, rows.filter((x) => x.kind !== "leave").map(({ kind, start_time, end_time, note }) => ({ kind, start_time, end_time, note })));
+  await updateDoctor(d.id, { queue_state: "open" });
+  // an approved request must not go on showing today as leave
+  for (const r of await leavesOfClinic(c.id)) {
+    if (r.status !== "approved" || r.doctor_id !== d.id || !r.days.includes(today)) continue;
+    const rest = r.days.filter((x) => x !== today);
+    if (rest.length) await setLeaveDays(r.id, rest);
+    else await setLeaveStatus(r.id, "approved", { status: "cancelled", decided_by: by });
+  }
+  for (const m of await ownerMobiles(c)) if (m !== by) await tell(m, c.name, `Today's leave of ${d.name} is cancelled. Booking is open again.`, `/clinic/${c.id}/leave`);
+  return true;
 }

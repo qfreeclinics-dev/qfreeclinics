@@ -37,7 +37,7 @@ export default function Doctors({ id }: { id: string }) {
       gender: f.gender, name: f.name, speciality: f.speciality, qualification: f.qualification, experience_years: f.exp === "" ? null : Number(f.exp), fee: f.fee === "" ? null : Number(f.fee),
       languages: f.languages, about: f.about, mobile: f.mobile, consult_minutes: Number(f.consult), max_per_day: Number(f.perDay),
     });
-    if (r.ok && r.data.id) router.push(`/clinic/${id}/doctors/${r.data.id}`);
+    if (r.ok && r.data.id) router.push(`/clinic/${id}/doctors/${r.data.id}?added=1`);
     else setMsg((err(r.error) ?? "") + (r.data.field ? ` (${t("f_" + r.data.field)})` : ""));
   }
 

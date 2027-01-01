@@ -1,6 +1,6 @@
 import { bookedSlots, closedDaysOf, daysOfDoctor, dbEnabled, doctorById, getClinic, hoursOfDoctor } from "@/lib/db";
 import { extraWindows } from "@/lib/extra";
-import { doctorExtra, doctorPaused } from "@/lib/extrasOps";
+import { doctorExtra, doctorOnlineStopped, doctorPaused } from "@/lib/extrasOps";
 import { clientIp, fail, json } from "@/lib/http";
 import { bookingWindow } from "@/lib/leave";
 import { isLive } from "@/lib/plan";
@@ -24,6 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const closed = (await closedDaysOf(c.id, day, day))[0];
   if (closed) return json({ day, kind: "off", closed: true, reason: closed.reason, slots: [] });
   const [hours, days, booked] = await Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day), bookedSlots(d.id, day, day)]);
+  if (await doctorOnlineStopped(c.id, d.id)) return json({ day, kind: "off", paused: true, stopped: true, slots: [], queue: null });
   if (day === today && (await doctorPaused(c.id, d.id, day)).online) return json({ day, kind: "off", paused: true, slots: [], queue: null });
   const open = isLive(c, day) && d.active;
   const slots = open ? slotsFor(day, d.consult_minutes, [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(c.id, d.id), day)], booked.map((b) => b.slot_at), Date.now(), 5) : [];

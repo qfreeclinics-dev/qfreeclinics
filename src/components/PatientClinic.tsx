@@ -18,7 +18,7 @@ import { rememberClinic } from "./home";
 import type { ClinicView, DoctorView, Slot } from "@/lib/types";
 import { mobileInput } from "@/lib/validate";
 
-interface SlotsRes { paused?: boolean; day: string; kind: string; slots: Slot[]; closed?: boolean; reason?: string | null; queue?: { from: string; ahead: number; eta: string } | null }
+interface SlotsRes { stopped?: boolean; paused?: boolean; day: string; kind: string; slots: Slot[]; closed?: boolean; reason?: string | null; queue?: { from: string; ahead: number; eta: string } | null }
 interface Me { mobile: string | null; name?: string | null; isSuper?: boolean; clinics?: { id: number; slug: string; role: string }[] }
 
 const todayIST = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -162,6 +162,13 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
 
   const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  // the owner has switched online booking off: say so, and give the way to still get a token
+  const offNote = (
+    <div className="offnote">
+      <div><b>{t("onlineStopped")}</b><p>{t("onlineStoppedText")}</p></div>
+      {phones[0] && <a href={`tel:${phones[0]}`}>📞 {t("callClinic")}</a>}
+    </div>
+  );
   const dayTabs = (
     <div className="pr-days">
       {dayList.map((d) => {
@@ -192,7 +199,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
         </div>
       )}
       {slots === null ? <Skeleton kind="slots" /> : slots.slots.length === 0 ? (queue ? null :
-        <DayNote icon={slots.paused ? "⏸" : slots.closed ? "🏥" : slots.kind === "leave" ? "🏖" : "🕒"} title={t(slots.paused ? "onlinePaused" : slots.closed ? "clinicClosedDay" : slots.kind === "leave" ? "onLeave" : "noSlots")} text={slots.closed ? slots.reason : null} />
+        <DayNote icon={slots.paused ? "⏸" : slots.closed ? "🏥" : slots.kind === "leave" ? "🏖" : "🕒"} title={t(slots.stopped ? "onlineStopped" : slots.paused ? "onlinePaused" : slots.closed ? "clinicClosedDay" : slots.kind === "leave" ? "onLeave" : "noSlots")} text={slots.closed ? slots.reason : null} />
       ) : null}
     </>
   );
@@ -244,6 +251,8 @@ export default function PatientClinic({ slug }: { slug: string }) {
 
       {!data.accepting && <Card tone="warn"><p>{t("notAccepting")}</p></Card>}
 
+      {data.onlineStopped && offNote}
+
       {loggedIn && staff && <Link className="btn full" href={`/clinic/${staff.id}`}>{t("openStaff", { role: t("role_" + staff.role) })}</Link>}
 
       {loggedIn && <PushPrompt />}
@@ -281,7 +290,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
             </div>
             <div className={"pr-live " + d.state}>
               <span>{d.state !== "open" ? t("state_" + d.state) : d.serving === null && !d.waiting ? t("noQueueNow") : t("liveNow", { s: d.serving === null ? "–" : d.servingExtra ? `${tokenNo(d.serving)} (${t("extraPill")})` : tokenNo(d.serving), w: d.waiting })}</span>
-              {d.accepting && !d.full && !!d.left && <b>{t("nLeft", { n: d.left })}</b>}
+              {d.accepting && !d.onlineStopped && !d.full && !!d.left && <b>{t("nLeft", { n: d.left })}</b>}
             </div>
             <dl className="pr-stats">
               {d.experienceYears !== null && <div><dt>{t("statExp")}</dt><dd>{t("statYears", { n: d.experienceYears })}</dd></div>}
@@ -293,7 +302,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
             {d.languages && <p className="pr-line">🗣 {d.languages}</p>}
             {d.onlinePaused && <p className="hint">⏸ {t("onlinePaused")}</p>}
             {d.shortBreak && <p className="hint">☎ {d.shortBreak.active ? t("breakBannerNow", { until: d.shortBreak.until }) : t("breakBannerLater", { from: d.shortBreak.from, until: d.shortBreak.until })}</p>}
-            <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t(data.directBooking ? "cp_book" : "checkSlots")}</button>
+            {d.onlineStopped ? offNote : <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t(data.directBooking ? "cp_book" : "checkSlots")}</button>}
           </article>
         ))}
       </div>

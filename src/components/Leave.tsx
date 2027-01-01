@@ -10,7 +10,7 @@ import { dayRuns, MAX_LEAVE_DAYS, LEAVE_HORIZON, type LeaveRow } from "@/lib/lea
 import { addDays } from "@/lib/time";
 
 type Req = LeaveRow & { affected: number | null };
-interface Data { role: "owner" | "nurse" | "doctor" | "super"; today: string; requests: Req[]; pending: number }
+interface Data { role: "owner" | "nurse" | "doctor" | "super"; today: string; requests: Req[]; pending: number; off?: { day: string; note: string | null }[] }
 
 const rangeText = (days: string[]) => dayRuns(days).map((r) => (r.length === 1 ? dayLabel(r[0]) : `${dayLabel(r[0])} – ${dayLabel(r[r.length - 1])}`)).join(", ");
 
@@ -159,8 +159,9 @@ export default function Leave({ id }: { id: string }) {
       {!boss && (
         <Card title={t("pickLeaveDays")}>
           <p className="hint">{t("leaveFlowHint")}</p>
-          <MonthPick today={today} last={last} picked={picked} onToggle={toggle} marks={Object.fromEntries([...[...status].map(([d, st]) => [d, "l_" + st]), ...closed.map((c) => [c.day, "l_closed"])])} />
-          <p className="legend"><span><i className="cd picked" />{t("selected")}</span> <span><i className="cd l_pending" />{t("ls_pending")}</span> <span><i className="cd l_approved" />{t("ls_approved")}</span> <span><i className="cd l_closed" />{t("clinicClosedDay")}</span></p>
+          <MonthPick today={today} last={last} picked={picked} onToggle={toggle} marks={Object.fromEntries([...[...status].map(([d, st]) => [d, "l_" + st]), ...(data.off ?? []).map((x) => [x.day, "leave"]), ...closed.map((c) => [c.day, "l_closed"])])} />
+          <p className="legend"><span><i className="cd picked" />{t("selected")}</span> <span><i className="cd l_pending" />{t("ls_pending")}</span> <span><i className="cd l_approved" />{t("ls_approved")}</span> <span><i className="cd leave" />{t("k_leave")}</span> <span><i className="cd l_closed" />{t("clinicClosedDay")}</span></p>
+          {(data.off ?? []).map((x) => <p key={x.day} className="hint">🏖 <b>{dayLabel(x.day)}</b> · {t("k_leave")}{x.note ? ` · ${x.note}` : ""}</p>)}
           {closed.map((c) => <p key={c.day} className="hint">🏥 <b>{dayLabel(c.day)}</b> · {t("clinicClosedDay")}{c.reason ? ` · ${c.reason}` : ""}</p>)}
           {picked.length > 0 && <p className="hint"><b>{t("nDays", { n: picked.length })}</b>: {rangeText(picked)}</p>}
           <label>{t("leaveReason")}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={120} placeholder={t("leaveReasonEx")} /></label>

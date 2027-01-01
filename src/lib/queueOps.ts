@@ -13,9 +13,9 @@ import { aheadOf, avgServiceMinutes, LEVELS, countsToLimit, pickAlerts, servingT
 import { breakConcerns, reminderDue } from "./reminder.ts";
 import { buildTokenView } from "./views.ts";
 import { pushConfigured, sendPush } from "./push.ts";
-import { isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
+import { dayKind, isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
 import { extraCount, extraWindows } from "./extra.ts";
-import { doctorExtra, doctorPaused } from "./extrasOps.ts";
+import { doctorExtra, doctorOnlineStopped, doctorPaused } from "./extrasOps.ts";
 import { pauseKind } from "./pause.ts";
 import { sendSms, smsConfigured } from "./sms.ts";
 import { smsText, type AlertKind } from "./texts.ts";
@@ -133,7 +133,10 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
   // Every token and booking passes here. On hold, or without a demo / subscription, none is given. Dates are checked in the database.
   const state = clinicState(c, input.day);
   if (state === "hold" || state === "pending" || state === "deleted" || state === "nosub") return { ok: false, error: "NOT_ACTIVE" };
-  // every way of taking a token passes here; a pause is only about today's
+  // every way of taking a token passes here: a doctor on leave gets none, not even for the waiting list
+  if (dayKind(input.day, [], await daysOfDoctor(d.id, input.day, input.day)) === "leave") return { ok: false, error: "ON_LEAVE" };
+  if (pauseKind(input.source) === "online" && (await doctorOnlineStopped(c.id, d.id))) return { ok: false, error: "PAUSED" };
+  // a pause is only about today's
   if (input.day === todayIST() && (await doctorPaused(c.id, d.id, input.day))[pauseKind(input.source)]) return { ok: false, error: "PAUSED" };
   let force = Boolean(input.force);
   const call = (mobile: string | null = input.mobile) =>
@@ -243,6 +246,7 @@ export async function queueOffer(c: ClinicRow, d: DoctorRow): Promise<JoinPlan |
   const day = todayIST();
   if (!d.active || d.queue_state !== "open" || !isLive(c, day)) return null;
   if ((await closedDaysOf(c.id, day, day)).length) return null;
+  if (dayKind(day, [], await daysOfDoctor(d.id, day, day)) === "leave") return null;
   const tokens = await tokensOfDoctorDay(d.id, day);
   if (tokens.filter(countsToLimit).length >= d.max_per_day + extraCount(await doctorExtra(c.id, d.id), day)) return null;
   return nextSlot(d, day, 5, tokens);
@@ -272,7 +276,7 @@ export async function bookNext(
   d: DoctorRow,
   input: { name: string; mobile: string; source: "online" | "guest"; ipHash: string | null },
 ): Promise<{ ok: true; token: TokenRow } | { ok: false; error: string }> {
-  if ((await doctorPaused(c.id, d.id, todayIST())).online) return { ok: false, error: "PAUSED" };
+  if ((await doctorOnlineStopped(c.id, d.id)) || (await doctorPaused(c.id, d.id, todayIST())).online) return { ok: false, error: "PAUSED" };
   if (!(await queueOffer(c, d))) return { ok: false, error: "QUEUE_UNAVAILABLE" };
   return takeNextSlot(c, d, input, 5);
 }

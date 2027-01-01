@@ -1,12 +1,13 @@
 "use client";
-import { dmy } from "@/lib/time";
+import { dmy, todayIST } from "@/lib/time";
+import { daysLeft } from "@/lib/plan";
 import dynamic from "next/dynamic";
 import { STATES } from "@/lib/places";
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "./client";
 import ContactFields from "./ContactFields";
+import OnlineSwitch from "./OnlineSwitch";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, useErr, Skeleton } from "./ui";
 import type { StaffView } from "@/lib/types";
@@ -56,13 +57,14 @@ export default function Settings({ id }: { id: string }) {
   if (!view) return <Page title={t("settings")} tabs={id} back={`/clinic/${id}`}>{msg ? <Msg text={msg} /> : <Skeleton kind="form" />}</Page>;
   if (view.role !== "owner" && view.role !== "super") return <Page title={t("settings")} tabs={id} back={`/clinic/${id}`}><Card><p>{t("ownerOnly")}</p></Card></Page>;
   const c = view.clinic;
+  const left = daysLeft(c, todayIST());
 
   return (
     <Page title={t("settings")} tabs={id} back={`/clinic/${id}`}>
       <Card title={t("patientLink")}>
         <p className="link">{c.link}</p>
         <button className="btn ghost full" onClick={() => navigator.clipboard?.writeText(c.link)}>{t("copyLink")}</button>
-        {c.valid_till && <p className="hint">{t("validTill", { d: dmy(c.valid_till) })}</p>}
+        {c.plan !== "demo" && c.valid_till && <p className="hint">{t("validTill", { d: dmy(c.valid_till) })}</p>}
         <ClinicShare name={c.name} link={c.link} />
       </Card>
 
@@ -93,9 +95,17 @@ export default function Settings({ id }: { id: string }) {
         </Card>
       </form>
 
-      <OwnerBilling clinicId={id} />
+      <OnlineSwitch clinicId={id} />
 
-      <Link className="btn ghost full" href={`/clinic/${id}/nurses`}>{t("nursesTitle")}</Link>
+      {c.plan === "demo" ? (
+        // on trial there is nothing to pay yet: only the trial itself is shown
+        <Card title={"🎁 " + t("freeTrial")}>
+          {c.valid_from && c.valid_till && <p><b>{t("trialDates", { a: dmy(c.valid_from), b: dmy(c.valid_till) })}</b></p>}
+          {left !== null && <p className={left < 0 ? "err" : "hint"}>{left < 0 ? t("trialOver") : left === 0 ? t("trialLastDay") : t("daysLeft", { n: left })}</p>}
+        </Card>
+      ) : (
+        <OwnerBilling clinicId={id} />
+      )}
     </Page>
   );
 }

@@ -1,10 +1,11 @@
 import { clinicAccess, pickDoctor } from "@/lib/access";
-import { pausedOn } from "@/lib/pause";
+import { onlineStopped, pausedOn } from "@/lib/pause";
 import { slotsLeft } from "@/lib/slotsLeft";
-import { closeOldDays, doctorsOfClinic, tokensOfDoctorDay } from "@/lib/db";
+import { closeOldDays, daysOfDoctor, doctorsOfClinic, tokensOfDoctorDay } from "@/lib/db";
 import { cached } from "@/lib/cache";
 import { clinicExtras } from "@/lib/extrasOps";
 import { appUrl, json } from "@/lib/http";
+import { dayKind } from "@/lib/slots";
 import { refreshTimes, tvConfig } from "@/lib/settingsOps";
 import { todayIST } from "@/lib/time";
 import { buildStaffView } from "@/lib/views";
@@ -27,6 +28,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     refreshSec: (await refreshTimes()).staff,
     tvOn: (await tvConfig(a.clinic.id)).on,
     extras: { appName: extras.appName ?? "", specialities: extras.specialities ?? "" },
+    onLeave: d ? dayKind(day, [], await daysOfDoctor(d.id, day, day)) === "leave" : false,
+    onlineStopped: d ? onlineStopped(extras.onlineOff, d.id) : false,
     paused: pausedOn(d ? extras.paused?.[d.id] : undefined, day),
     slotsLeft: d ? await slotsLeft(d, tokens, extras.slots?.[d.id] ?? [], day) : null,
   });

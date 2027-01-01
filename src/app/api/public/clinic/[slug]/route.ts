@@ -1,5 +1,5 @@
 import { cached } from "@/lib/cache";
-import { pausedOn } from "@/lib/pause";
+import { onlineStopped, pausedOn } from "@/lib/pause";
 import type { TokenRow } from "@/lib/types";
 import { closedDaysOf, dbEnabled, doctorsOfClinic, getClinicBySlug, hoursOfDoctors, tokensOfClinicDay } from "@/lib/db";
 import { clientIp, fail, json } from "@/lib/http";
@@ -37,11 +37,12 @@ async function loadView(slug: string) {
   const extras = await clinicExtras(c.id);
   for (const v of view.doctors) {
     const d = doctors.find((x) => x.id === v.id)!;
-    v.onlinePaused = pausedOn(extras.paused?.[v.id], day).online;
+    v.onlineStopped = onlineStopped(extras.onlineOff, v.id);
+    v.onlinePaused = !v.onlineStopped && pausedOn(extras.paused?.[v.id], day).online;
     v.left = await slotsLeft(d, (by[v.id] ?? []) as TokenRow[], extras.slots?.[v.id] ?? [], day);
     v.full = (by[v.id] ?? []).filter(countsToLimit).length >= d.max_per_day + extraCount(extras.slots?.[v.id] ?? [], day);
   }
   const listed = [extras.specialities, ...view.doctors.map((v) => v.speciality)].flatMap((s) => (s ?? "").split(","));
   const specialities = [...new Map(listed.map((s) => s.trim()).filter(Boolean).map((s) => [s.toLowerCase(), s])).values()];
-  return { ...view, appName: extras.appName ?? "", directBooking: Boolean(extras.directBooking), specialities, refreshSec: (await refreshTimes()).clinic, tv: await tvConfig(c.id) };
+  return { ...view, onlineStopped: Boolean(extras.onlineOff?.clinic), appName: extras.appName ?? "", directBooking: Boolean(extras.directBooking), specialities, refreshSec: (await refreshTimes()).clinic, tv: await tvConfig(c.id) };
 }

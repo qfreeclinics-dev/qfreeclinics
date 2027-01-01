@@ -17,3 +17,18 @@ export function pausedOn(p: Pause | undefined, day: string): { online: boolean; 
 }
 
 export const setPause = (p: Pause | undefined, day: string, kind: PauseKind, on: boolean): Pause => ({ day, ...pausedOn(p, day), [kind]: on });
+
+/** Online booking switched off by the owner, for the whole clinic or some doctors. Stays until switched on again; every date. */
+export interface OnlineOff {
+  clinic?: boolean;
+  doctors?: number[];
+}
+
+export const onlineStopped = (off: OnlineOff | undefined, doctorId: number): boolean => Boolean(off?.clinic || off?.doctors?.includes(doctorId));
+
+/** `doctorId` null = the whole clinic. */
+export function setOnline(off: OnlineOff | undefined, doctorId: number | null, on: boolean): OnlineOff {
+  if (doctorId === null) return { ...off, clinic: !on };
+  const rest = (off?.doctors ?? []).filter((id) => id !== doctorId);
+  return { ...off, doctors: on ? rest : [...rest, doctorId] };
+}

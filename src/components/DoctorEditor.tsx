@@ -41,6 +41,9 @@ export default function DoctorEditor({ id, did }: { id: string; did: string }) {
   const [okMsg, setOkMsg] = useState<string | null>(null);
 
   const [month, setMonth] = useState(0); // months after this one
+  const [added, setAdded] = useState(false); // just came from "Add doctor": say so and point at what is next
+  useEffect(() => setAdded(new URLSearchParams(window.location.search).get("added") === "1"), []);
+  const goTo = (section: string) => document.getElementById(section)?.scrollIntoView({ behavior: "smooth" });
   const [closed, setClosed] = useState<{ day: string; reason: string | null }[]>([]);
   const load = useCallback(async () => {
     void api<{ days: { day: string; reason: string | null }[] }>(`/api/clinic/${id}/closed`).then((c) => c.ok && setClosed(c.data.days));
@@ -129,6 +132,16 @@ export default function DoctorEditor({ id, did }: { id: string; did: string }) {
 
   return (
     <Page title={doc.name} tabs={id} back={self ? `/clinic/${id}` : `/clinic/${id}/doctors`}>
+      {added && (
+        <Card tone="ok">
+          <p className="okmsg" role="status">✅ {t("doctorAdded", { doctor: doc.name })}</p>
+          <p>{t("doctorAddedNext")}</p>
+          <div className="two">
+            <button type="button" className="btn" onClick={() => goTo("hours")}>🕒 {t("weeklyHours")}</button>
+            <button type="button" className="btn ghost" onClick={() => goTo("nurses")}>👩‍⚕️ {t("nursesTitle")}</button>
+          </div>
+        </Card>
+      )}
       {!doc.active && <Card tone="warn"><p>{t("inactiveDoctorHint")}</p></Card>}
       <form onSubmit={saveDetails}>
         <Card title={t("doctorDetails")}>
@@ -156,8 +169,9 @@ export default function DoctorEditor({ id, did }: { id: string; did: string }) {
       <Msg text={msg} />
       <Msg text={okMsg} ok />
 
-      {!self && <DoctorNurses clinicId={id} doctorId={doc.id} />}
+      {!self && <div id="nurses" className="cp-anchor"><DoctorNurses clinicId={id} doctorId={doc.id} /></div>}
 
+      <div id="hours" className="cp-anchor">
       <Card title={t("weeklyHours")}>
         <p className="hint">{t("breakHint")}</p>
         {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
@@ -182,6 +196,7 @@ export default function DoctorEditor({ id, did }: { id: string; did: string }) {
         })}
         <button className="btn full" onClick={saveWeek}>{t("saveHours")}</button>
       </Card>
+      </div>
 
       <Card title={t("calendar")}>
         <div className="monthbar">

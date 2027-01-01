@@ -4,7 +4,7 @@ import { bookSlot } from "@/lib/queueOps";
 import { cleanMobile, cleanName } from "@/lib/validate";
 
 const STATUS: Record<string, number> = {
-  NOT_FOUND: 404, NOT_ACTIVE: 403, EXPIRED: 403, NOT_STARTED: 403, CLINIC_CLOSED: 409, DOCTOR_INACTIVE: 403, FULL: 409, PAUSED: 409, ALREADY: 409, SLOT_TAKEN: 409, SLOT_UNAVAILABLE: 409,
+  NOT_FOUND: 404, NOT_ACTIVE: 403, EXPIRED: 403, NOT_STARTED: 403, CLINIC_CLOSED: 409, DOCTOR_INACTIVE: 403, FULL: 409, PAUSED: 409, ON_LEAVE: 409, ALREADY: 409, SLOT_TAKEN: 409, SLOT_UNAVAILABLE: 409,
 };
 
 /** The nurse books a slot for a patient. With a mobile number the patient gets an account and can log in with an OTP. */

@@ -51,19 +51,19 @@ export function PatientTabs({ slug, on }: { slug: string | null; on: "home" | "m
 }
 
 /** The bell in the top bar: the notifications of the last two days, in a panel on the right. */
-export function NoticeBell() {
+export function NoticeBell({ url = "/api/my/notifications" }: { url?: string }) {
   const { t } = useApp();
   const [notes, setNotes] = useState<Notice[]>([]);
   const [unread, setUnread] = useState(0);
   const sheet = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
-    const r = await api<{ notifications: Notice[]; unread: number }>("/api/my/notifications");
+    const r = await api<{ notifications: Notice[]; unread: number }>(url);
     if (r.ok) {
       setNotes(r.data.notifications);
       setUnread(r.data.unread);
     }
-  }, []);
+  }, [url]);
   useEffect(() => {
     void load();
     // coming back to the app (after a push) shows the new one
@@ -78,7 +78,7 @@ export function NoticeBell() {
     sheet.current?.showModal();
     if (unread > 0) {
       setUnread(0);
-      await api("/api/my/notifications", "POST");
+      await api(url, "POST");
     }
   }
   const close = () => sheet.current?.close();

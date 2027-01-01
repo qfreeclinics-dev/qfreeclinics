@@ -135,6 +135,8 @@ export interface DoctorView {
   left?: number | null;
   /** the clinic has stopped today's online tokens for a while */
   onlinePaused?: boolean;
+  /** the owner has switched online booking off */
+  onlineStopped?: boolean;
   /** 0 = no profile picture; the image is /api/public/doctor/<id>/photo?v=<photoVersion>. */
   photoVersion: number;
   /** A short break running or planned today: from/until as HH:MM, minutes still to come, optional reason. null = none. */
@@ -148,6 +150,8 @@ export interface DoctorView {
 }
 
 export interface ClinicView {
+  /** the owner has switched online booking off for the whole clinic */
+  onlineStopped?: boolean;
   /** patients choose only the date: booking takes the next free time of it */
   directBooking?: boolean;
   appName?: string;
@@ -232,6 +236,10 @@ export interface StaffTokenView {
 export interface StaffView {
   extras?: { appName: string; specialities: string };
   slotsLeft?: number | null;
+  /** the doctor shown is on leave today: no token of any kind */
+  onLeave?: boolean;
+  /** the owner has switched online booking off for this doctor or the whole clinic */
+  onlineStopped?: boolean;
   /** today's tokens stopped for this doctor */
   paused?: { online: boolean; walkin: boolean };
   tvOn?: boolean;
