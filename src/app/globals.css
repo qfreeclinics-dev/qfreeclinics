@@ -684,7 +684,3 @@ a,button,label,select,summary{touch-action:manipulation}
 .timings p{flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin:0}
 .timings span{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
 .prem .cp-hours{display:inline-flex;flex-direction:column;align-items:center;border-radius:14px}
-/* the microphone inside the name and mobile boxes: hold to speak */
-.mic-field{position:relative;display:block}.mic-field input{width:100%;padding-right:40px}
-.mic{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:#e3f0f1;color:var(--top);cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-.mic.on{background:var(--bad);color:#fff;box-shadow:0 0 0 6px rgba(200,50,40,.2)}

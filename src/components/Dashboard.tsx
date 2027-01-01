@@ -2,8 +2,6 @@
 import { tokenNo } from "@/lib/numbering";
 import { to12 } from "@/lib/time12";
 import FinishDay from "./FinishDay";
-import MicButton from "./MicButton";
-import { parseVoice } from "@/lib/voice";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -38,7 +36,6 @@ export default function Dashboard({ id }: { id: string }) {
   const [forPatients, setForPatients] = useState(false);
   const walkinForm = useRef<HTMLFormElement>(null);
   const [past, setPast] = useState<"finished" | "dropped" | null>(null); // which list is open under today's counts
-  const [voiceNote, setVoiceNote] = useState(""); // why the microphone gave nothing
   const [onWa, setOnWa] = useState(true); // the typed mobile has WhatsApp
   const menu = useRef<HTMLDialogElement>(null);
   const times = useRef<HTMLDialogElement>(null);
@@ -118,14 +115,6 @@ export default function Dashboard({ id }: { id: string }) {
     if (!r.ok) setMsg(err(r.error));
     reload();
   }
-
-  // what was heard goes into the boxes for a look; the token is still given by the button
-  const heard = (box: "name" | "mobile") => (said: string) => {
-    const { name, mobile } = parseVoice(said);
-    if (name && (box === "name" || mobile)) setWName(name);
-    if (mobile) setWMobile(mobileInput(mobile));
-    if (box === "mobile" ? !mobile : !name && !mobile) setVoiceNote(t("micAgain"));
-  };
 
   async function walkin(e: FormEvent, extra = false) {
     e.preventDefault();
@@ -303,10 +292,9 @@ export default function Dashboard({ id }: { id: string }) {
             </div>
             <form ref={walkinForm} onSubmit={(e) => void walkin(e)}>
               <div className="two">
-                <label>{t("name")}<span className="mic-field"><input required value={wName} onChange={(e) => setWName(e.target.value)} minLength={2} maxLength={40} /><MicButton label={t("micName")} onText={heard("name")} onProblem={setVoiceNote} /></span></label>
-                <label>{t("mobileOptional")}<span className="mic-field"><input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(mobileInput(e.target.value))} /><MicButton label={t("micMobile")} onText={heard("mobile")} onProblem={setVoiceNote} /></span></label>
+                <label>{t("name")}<input required value={wName} onChange={(e) => setWName(e.target.value)} minLength={2} maxLength={40} /></label>
+                <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(mobileInput(e.target.value))} /></label>
               </div>
-              {voiceNote && <p className="hint" role="status">{voiceNote}</p>}
               {wMobile && <label className="check wa-same"><input type="checkbox" checked={onWa} onChange={(e) => setOnWa(e.target.checked)} /><span>{t("sameWa")}</span></label>}
               <button className="btn full" disabled={busy || !giving || paused.walkin}>{t("issueToken")}</button>
               {giving && (
