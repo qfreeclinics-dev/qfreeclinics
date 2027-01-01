@@ -88,15 +88,19 @@ export function formatHours(hours: HourRow[]): string {
       .sort((a, b) => hhmm(a.start_time) - hhmm(b.start_time))
       .map((h) => `${to12(h.start_time)}–${to12(h.end_time)}`)
       .join(", ");
-  const groups: { from: number; to: number; t: string }[] = [];
+  // days with the same timings share one entry, consecutive ones as a range: "Mon–Tue, Thu 9:00 AM–12:00 PM"
+  const groups = new Map<string, { from: number; to: number }[]>();
   order.forEach((wd, i) => {
     const t = text(wd);
     if (!t) return;
-    const last = groups[groups.length - 1];
-    if (last && last.to === i - 1 && last.t === t) last.to = i;
-    else groups.push({ from: i, to: i, t });
+    const runs = groups.get(t) ?? [];
+    const last = runs[runs.length - 1];
+    if (last && last.to === i - 1) last.to = i;
+    else runs.push({ from: i, to: i });
+    groups.set(t, runs);
   });
-  return groups
-    .map((g) => `${g.from === g.to ? DAY_NAMES[order[g.from]] : `${DAY_NAMES[order[g.from]]}–${DAY_NAMES[order[g.to]]}`} ${g.t}`)
+  const name = (i: number) => DAY_NAMES[order[i]];
+  return [...groups]
+    .map(([t, runs]) => `${runs.map((r) => (r.from === r.to ? name(r.from) : `${name(r.from)}–${name(r.to)}`)).join(", ")} ${t}`)
     .join("; ");
 }

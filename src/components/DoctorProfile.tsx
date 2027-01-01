@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import Timings from "./Timings";
 import { usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, Msg, Page, Skeleton, useErr } from "./ui";
 import PoweredBy from "./PoweredBy";
 import type { ClinicView } from "@/lib/types";
 
-/** One doctor, for patients: photo, qualification, specialities, experience, timings, about and how to reach the clinic. */
+/** One doctor, for patients: photo, qualification, specialities, experience, timings, about. Contact and location are on the clinic page. */
 export default function DoctorProfile({ slug, doctorId }: { slug: string; doctorId: number }) {
   const { t } = useApp();
   const err = useErr();
@@ -17,14 +19,11 @@ export default function DoctorProfile({ slug, doctorId }: { slug: string; doctor
   if (!d) return <Page title={t("dp_title")} back={back}><Card><p>{t("e_NOT_FOUND")}</p></Card></Page>;
 
   const tags = (d.speciality ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const phones = [...new Set([data.phone, data.phone2, data.landline, data.landline2].filter((x): x is string => Boolean(x)))];
-  const place = [data.address, data.district, data.state].filter(Boolean).join(", ") + (data.pincode ? ` - ${data.pincode}` : "");
-  const facts: [string, string | null][] = [
+  const facts: [string, ReactNode][] = [
     [t("dp_experience"), d.experienceYears !== null ? t("yearsExp", { n: d.experienceYears }) : null],
     [t("dp_languages"), d.languages],
     [t("f_gender"), d.gender ? t("g_" + d.gender) : null],
     [t("dp_fee"), d.fee !== null ? `₹${d.fee}` : null],
-    [t("dp_timings"), d.hours || null],
   ];
 
   return (
@@ -52,17 +51,16 @@ export default function DoctorProfile({ slug, doctorId }: { slug: string; doctor
             <dl>{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           </section>
         )}
+        {d.hours && (
+          <section>
+            <h3>{t("dp_timings")}</h3>
+            <Timings text={d.hours} />
+          </section>
+        )}
         {d.about && (
           <section className="dp-tint">
             <h3>{t("dp_about")}</h3>
             <p>{d.about}</p>
-          </section>
-        )}
-        {(phones.length > 0 || place) && (
-          <section>
-            <h3>{t("dp_contact")}</h3>
-            {place && <p>📍 {place}</p>}
-            {phones.length > 0 && <div className="phones">{phones.map((n) => <a key={n} href={`tel:${n}`}><span aria-hidden="true">📞</span>{n.replace(/^([6-9]\d{4})(\d{5})$/, "$1 $2")}</a>)}</div>}
           </section>
         )}
       </article>

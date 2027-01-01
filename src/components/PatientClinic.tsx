@@ -6,12 +6,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
-import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
+import { Card, Msg, Page, useErr, Skeleton, DayNote, Notice } from "./ui";
 import { savedTokens, type Saved } from "./savedTokens";
 import InstallApp from "./InstallApp";
 import LoginBox from "./LoginBox";
 import PushPrompt from "./PushPrompt";
 import ClinicSkeleton from "./ClinicSkeleton";
+import Timings from "./Timings";
 import PoweredBy from "./PoweredBy";
 import { NoticeBell, PatientTabs } from "./PatientNav";
 import { rememberClinic } from "./home";
@@ -164,10 +165,9 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   // the owner has switched online booking off: say so, and give the way to still get a token
   const offNote = (
-    <div className="offnote">
-      <div><b>{t("onlineStopped")}</b><p>{t("onlineStoppedText")}</p></div>
-      {phones[0] && <a href={`tel:${phones[0]}`}>📞 {t("callClinic")}</a>}
-    </div>
+    <Notice icon="📵" title={t("onlineStopped")} text={t("onlineStoppedText")}>
+      {phones[0] && <a className="note-link" href={`tel:${phones[0]}`}>📞 {t("callClinic")}</a>}
+    </Notice>
   );
   const dayTabs = (
     <div className="pr-days">
@@ -231,7 +231,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
             {data.specialities!.map((s) => <span role="listitem" key={s}>{s}</span>)}
           </div>
         )}
-        {data.hours && <p className="cp-chip">🕒 {data.hours}</p>}
+        {data.hours && <p className="cp-chip cp-hours">{data.hours.split(/;\s*|,\s*(?=\d)/).map((x, i) => <span key={x}>{i === 0 && "🕒 "}{x}</span>)}</p>}
         <div className="cp-actions">
           <button className="btn big" onClick={() => document.getElementById("doctors")?.scrollIntoView({ behavior: "smooth" })}>{t("cp_book")}</button>
           {!loggedIn && <Link className="btn cp-login" href={`/c/${slug}/login`}>{t("login")}</Link>}
@@ -249,7 +249,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
         )}
       </div>
 
-      {!data.accepting && <Card tone="warn"><p>{t("notAccepting")}</p></Card>}
+      {!data.accepting && <Notice icon="🚫" title={t("notAccepting")} />}
 
       {data.onlineStopped && offNote}
 
@@ -297,11 +297,9 @@ export default function PatientClinic({ slug }: { slug: string }) {
               {d.fee !== null && <div><dt>{t("statFee")}</dt><dd>₹{d.fee}</dd></div>}
               <div><dt>{t("statVisit")}</dt><dd>{d.consultMinutes} {t("minShort")}</dd></div>
             </dl>
-            {d.about && <p className="pr-line">{d.about}</p>}
-            {d.hours && <p className="pr-line">🕒 {d.hours}</p>}
-            {d.languages && <p className="pr-line">🗣 {d.languages}</p>}
-            {d.onlinePaused && <p className="hint">⏸ {t("onlinePaused")}</p>}
-            {d.shortBreak && <p className="hint">☎ {d.shortBreak.active ? t("breakBannerNow", { until: d.shortBreak.until }) : t("breakBannerLater", { from: d.shortBreak.from, until: d.shortBreak.until })}</p>}
+            {d.hours && <Timings text={d.hours} />}
+            {d.onlinePaused && <Notice icon="⏸" title={t("onlinePaused")} text={t("onlineStoppedText")} />}
+            {d.shortBreak && <Notice icon="☕" title={d.shortBreak.active ? t("breakBannerNow", { until: d.shortBreak.until }) : t("breakBannerLater", { from: d.shortBreak.from, until: d.shortBreak.until })} />}
             {d.onlineStopped ? offNote : <button className="btn full" disabled={!data.accepting || !d.accepting} onClick={() => { setDid(d.id); setMsg(null); }}>{t(data.directBooking ? "cp_book" : "checkSlots")}</button>}
           </article>
         ))}

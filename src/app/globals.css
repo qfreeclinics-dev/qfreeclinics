@@ -377,7 +377,7 @@ dialog.ask.danger .ask-yes{background:var(--bad);box-shadow:none}
 .two>.btn{align-self:stretch}
 /* a few short choices that must all be visible at once */
 .tabs.fit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible}.tabs.fit .tab{padding:8px 2px;font-size:13px;line-height:1.2;white-space:normal}
-.daynote{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin:14px auto 6px;padding:22px 16px;border-radius:14px;background:#e9e4f7;color:#4b3a8a}
+.daynote{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin:14px auto 6px;padding:22px 16px;border-radius:14px;background:#e3f0f1;border:1px solid #c5dfe1;color:var(--top)}
 .daynote span{font-size:34px;line-height:1}.daynote b{font-size:17px}.daynote p{margin:0;font-size:14px}
 .datefield{position:relative;display:block}
 .datefield input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1}
@@ -575,7 +575,7 @@ html.splashing .splash{position:fixed;inset:0;z-index:1000;display:flex;flex-dir
 .pr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));margin:0 0 10px;border:1px solid var(--line);border-radius:14px;text-align:center}
 .pr-stats div{padding:10px 4px;border-left:1px solid var(--line)}.pr-stats div:first-child{border-left:0}
 .pr-stats dt{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}.pr-stats dd{margin:2px 0 0;font-weight:800;font-size:16px;color:var(--top)}
-.pr-doc .pr-line{margin:0 0 6px;font-size:13px;color:var(--mut)}.pr-doc .btn.full{margin-top:8px;min-height:50px;border-radius:14px;background:linear-gradient(180deg,#12707a,#0a4a51)}
+.pr-doc .btn.full{margin-top:8px;min-height:50px;border-radius:14px;background:linear-gradient(180deg,#12707a,#0a4a51)}
 
 /* clinic page: days and free times */
 .pr-days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
@@ -654,10 +654,13 @@ a,button,label,select,summary{touch-action:manipulation}
 .entering i{width:48px;height:48px;border:5px solid var(--line);border-top-color:var(--top);border-radius:50%;animation:spin .8s linear infinite}
 .ask-logo{display:block;width:72px;height:72px;margin:0 auto 12px;border-radius:18px;border:1px solid var(--line)}
 .action:disabled{opacity:.45;cursor:default}
-/* online booking switched off: one small strip in place of the booking button, with a small call link */
-.offnote{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff7e6;color:#5a4300}
-.offnote div{flex:1;min-width:0}.offnote b{display:block;font-size:14px}.offnote p{margin:1px 0 0;font-size:12px;line-height:1.35}
-.offnote a{flex:none;padding:7px 12px;border-radius:99px;border:1px solid #e3c678;background:#fff;color:var(--top);font-size:13px;font-weight:700;text-decoration:none}
+/* status messages (paused, closed, leave, break): one look everywhere, in the theme colour */
+.note{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;margin:10px 0;padding:12px;border-radius:14px;background:#e3f0f1;border:1px solid #c5dfe1;color:var(--top);text-align:left}
+.note>i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;font-style:normal;font-size:18px}
+.note>div{grid-column:2/-1}.note:has(>.note-link)>div{grid-column:2}
+.note b{display:block;font-size:14px;line-height:1.35}.note p{margin:2px 0 0;font-size:12px;line-height:1.4;color:var(--ink)}
+.note>.btn{grid-column:1/-1}
+.note-link{padding:7px 12px;border-radius:99px;border:1px solid #c5dfe1;background:#fff;color:var(--top);font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
 /* settings: the online booking switches as one tidy list, every row the same height with its icon, name and switch in line */
 .switchlist{border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .switchlist .action{width:100%;margin:0;min-height:64px;padding:10px 12px;border:0;border-radius:0;box-shadow:none;align-items:center;text-align:left}
@@ -670,3 +673,14 @@ a,button,label,select,summary{touch-action:manipulation}
 .counts span{white-space:nowrap;font-size:clamp(10.5px,3.2vw,12px)}
 /* call and directions boxes: two to a row; one left over (directions under two numbers) keeps its size and sits in the middle */
 .pr-quick{display:flex;flex-wrap:wrap;justify-content:center}.pr-quick a{flex:0 1 max(150px,calc(50% - 5px));justify-content:center}
+/* always two equal columns, also on the narrowest phones; a box with no partner stays one column wide, in the middle */
+.pr-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pr-quick a:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+@media (max-width:359px){.pr-quick a{gap:6px;padding:8px 6px}.pr-quick i{display:none}.pr-quick a>span{text-align:center}}
+/* weekly timings: days on the left, one box for each session */
+.timings{display:grid;gap:6px;margin:8px 0}
+.timings>div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--bg)}
+.timings b{flex:0 1 auto;min-width:64px;font-size:13px;color:var(--top)}
+.timings p{flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin:0}
+.timings span{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
+.prem .cp-hours{display:inline-flex;flex-direction:column;align-items:center;border-radius:14px}

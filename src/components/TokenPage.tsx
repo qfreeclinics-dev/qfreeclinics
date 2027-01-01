@@ -7,7 +7,7 @@ import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { duration } from "@/lib/duration";
 import { pollMs } from "@/lib/poll";
-import { Card, Msg, Page, useErr, Skeleton, DayNote } from "./ui";
+import { Card, Msg, Page, useErr, Skeleton, DayNote, Notice } from "./ui";
 import { ask } from "./ask";
 import PoweredBy from "./PoweredBy";
 import PushPrompt from "./PushPrompt";
@@ -78,7 +78,7 @@ export default function TokenPage({ code }: { code: string }) {
   };
   return (
     <Page title={data.clinic.name} back={data.canManage ? "/my" : `/c/${data.clinic.slug}`}>
-      {brk && s === "waiting" && <Card tone="warn"><p className="center"><b>☕ {brk.active ? t("breakBannerNow", { until: brk.until }) : t("breakBannerLater", { from: brk.from, until: brk.until })}</b></p></Card>}
+      {brk && s === "waiting" && <Notice icon="☕" title={brk.active ? t("breakBannerNow", { until: brk.until }) : t("breakBannerLater", { from: brk.from, until: brk.until })} />}
 
       {/* only what a patient looks for: the number, who is inside, how many are ahead, and about when */}
       <section className={"min is-" + s}>
@@ -131,7 +131,7 @@ export default function TokenPage({ code }: { code: string }) {
       <Msg text={okMsg} ok />
       {s === "serving" && <Card tone="ok"><p className="center"><b>{t("goInside")}</b></p></Card>}
       {s === "done" && <Card tone="ok"><p className="center"><b>{t("getWell")}</b></p></Card>}
-      {s === "skipped" && <Card tone="warn"><p className="center">{t("skippedHint")}</p></Card>}
+      {s === "skipped" && <Notice icon="⏭" title={t("skippedHint")} />}
       {s === "cancelled" && data.cancelReason !== null && <DayNote icon="🏥" title={t("byClinic")} text={data.cancelReason} />}
 
       {live && data.canManage && <PushPrompt />}

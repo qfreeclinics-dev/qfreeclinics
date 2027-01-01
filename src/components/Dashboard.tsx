@@ -10,7 +10,7 @@ import { useApp } from "./AppProvider";
 import ExtraTokens from "./ExtraTokens";
 import { rememberClinic } from "./home";
 import { duration } from "@/lib/duration";
-import { Card, Msg, Page, useErr, Skeleton } from "./ui";
+import { Card, Msg, Page, useErr, Skeleton, Notice } from "./ui";
 import { ask } from "./ask";
 import StaffAlerts from "./StaffAlerts";
 import { breakMinutesLeft } from "@/lib/brk";
@@ -190,9 +190,9 @@ export default function Dashboard({ id }: { id: string }) {
   return (
     <Page title={c.name} tabs={id} back="/clinic">
       <div className="slim"><StaffAlerts clinicId={id} onlyAsk /></div>
-      {c.status === "pending" && <Card tone="warn"><p>{t("pendingBanner")}</p></Card>}
-      {c.status === "suspended" && <Card tone="warn"><p>{t("suspendedBanner")}</p></Card>}
-      {c.status === "active" && !data.accepting && d?.active !== false && <Card tone="warn"><p>{t("expiredBanner")}</p></Card>}
+      {c.status === "pending" && <Notice icon="⏳" title={t("pendingBanner")} />}
+      {c.status === "suspended" && <Notice icon="⛔" title={t("suspendedBanner")} />}
+      {c.status === "active" && !data.accepting && d?.active !== false && <Notice icon="🚫" title={t("expiredBanner")} />}
 
       {toast && <p className="toast" role="status">✓ {toast}</p>}
 
@@ -258,34 +258,31 @@ export default function Dashboard({ id }: { id: string }) {
 
       {switching && (error ? <Msg text={err(error)} /> : <Skeleton kind="desk" />)}
 
-      {!switching && d && !d.active && <Card tone="warn"><p>{t("doctorInactive")}</p></Card>}
+      {!switching && d && !d.active && <Notice icon="⛔" title={t("doctorInactive")} />}
 
       {!switching && d && (
         <>
           {/* a break that is on or coming also shows on the page */}
-          {giving && onBreak && <Card tone="warn"><ShortBreak key={d.id} clinicId={id} doctor={d} onChange={reload} /></Card>}
+          {giving && onBreak && <Card><ShortBreak key={d.id} clinicId={id} doctor={d} onChange={reload} /></Card>}
 
           {onLeave && (
-            <Card tone="warn">
-              <p>🏖 {t("leaveToday", { doctor: d.name })}</p>
+            <Notice icon="🏖" title={t("leaveToday", { doctor: d.name })}>
               {d.active && <button type="button" className="btn full" onClick={() => void resume()}>{t("cancelTodayLeave")}</button>}
-            </Card>
+            </Notice>
           )}
 
           {giving && d.queue_state !== "open" && (
-            <Card tone="warn">
-              <p>{t("stateHint_" + d.queue_state)}</p>
+            <Notice icon={d.queue_state === "break" ? "☕" : "⛔"} title={t("stateHint_" + d.queue_state)}>
               <button type="button" className="btn full" onClick={() => void changeState("open")}>{t("openAgain")}</button>
-            </Card>
+            </Notice>
           )}
 
-          {giving && data.onlineStopped && <Card tone="warn"><p>⏸ {t("onlineOffDesk")}</p></Card>}
+          {giving && data.onlineStopped && <Notice icon="📵" title={t("onlineOffDesk")} text={t("onlineOffDeskText")} />}
 
           {giving && (paused.online || paused.walkin) && (
-            <Card tone="warn">
-              <p>⏸ {[paused.online && t("onlineIsPaused"), paused.walkin && t("walkinIsPaused")].filter(Boolean).join(" · ")}</p>
+            <Notice icon="⏸" title={[paused.online && t("onlineIsPaused"), paused.walkin && t("walkinIsPaused")].filter(Boolean).join(" · ")}>
               <button type="button" className="btn full ghost" onClick={() => menu.current?.showModal()}>{t("changePause")}</button>
-            </Card>
+            </Notice>
           )}
 
           <section className="card">

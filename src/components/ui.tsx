@@ -46,6 +46,17 @@ export function Msg({ text, ok }: { text: string | null; ok?: boolean }) {
   return text ? <p className={ok ? "okmsg" : "err"} role="alert">{text}</p> : null;
 }
 
+/** A status message (paused, closed, leave, break): icon, a short title, a line under it, and an optional button. */
+export function Notice({ icon, title, text, children }: { icon: string; title: string; text?: string | null; children?: ReactNode }) {
+  return (
+    <div className="note" role="status">
+      <i aria-hidden="true">{icon}</i>
+      <div><b>{title}</b>{text && <p>{text}</p>}</div>
+      {children}
+    </div>
+  );
+}
+
 /** Why a day has no times (clinic closed, leave, day off): a box in the middle, easy to see. */
 export function DayNote({ icon, title, text }: { icon: string; title: string; text?: string | null }) {
   return (

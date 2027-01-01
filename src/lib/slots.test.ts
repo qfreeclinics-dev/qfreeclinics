@@ -61,7 +61,7 @@ test("weekly timetable as text groups days with the same hours", () => {
   const rows = [1, 2, 3, 4, 5, 6].flatMap((w) => [mk(w, "09:00", "13:00"), mk(w, "17:00", "20:00")]);
   assert.equal(formatHours(rows), "Mon–Sat 9:00 AM–1:00 PM, 5:00 PM–8:00 PM");
   assert.equal(formatHours([...rows, mk(0, "10:00", "12:00")]), "Mon–Sat 9:00 AM–1:00 PM, 5:00 PM–8:00 PM; Sun 10:00 AM–12:00 PM");
-  assert.equal(formatHours([mk(1, "09:00", "12:00"), mk(2, "09:00", "12:00"), mk(4, "09:00", "12:00")]), "Mon–Tue 9:00 AM–12:00 PM; Thu 9:00 AM–12:00 PM");
+  assert.equal(formatHours([mk(1, "09:00", "12:00"), mk(2, "09:00", "12:00"), mk(4, "09:00", "12:00")]), "Mon–Tue, Thu 9:00 AM–12:00 PM");
   assert.equal(formatHours([]), "");
 });
 
