@@ -729,6 +729,12 @@ export async function readSetting(key: string): Promise<string | null> {
   return ((await res.json()) as { name: string | null }[])[0]?.name ?? null;
 }
 
+/** Every setting whose key matches, e.g. "seen-*". */
+export async function readSettingsLike(pattern: string): Promise<{ key: string; value: string }[]> {
+  const res = await rest(`users?mobile=like.setting:${pattern}&select=mobile,name&limit=1000`);
+  return ((await res.json()) as { mobile: string; name: string | null }[]).map((r) => ({ key: r.mobile.slice("setting:".length), value: r.name ?? "" }));
+}
+
 export async function writeSetting(key: string, value: string): Promise<void> {
   await rest("users?on_conflict=mobile", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ mobile: `setting:${key}`, name: value }) });
 }

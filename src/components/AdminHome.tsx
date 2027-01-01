@@ -1,5 +1,7 @@
 "use client";
 import { dmy } from "@/lib/time";
+import { istParts } from "@/lib/slots";
+import { to12 } from "@/lib/time12";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, usePoll } from "./client";
@@ -31,9 +33,13 @@ export interface AdminRow {
   nurses: number;
   tokensToday: number;
   smsMonth: number;
+  lastSeen: Partial<Record<"owner" | "doctor" | "nurse", string>> | null;
 }
 
 type Filter = "all" | ClinicState;
+// "01-01-2027, 10:30 AM", in India's time
+const when = (iso: string) => `${dmy(istParts(iso).day)}, ${to12(istParts(iso).time)}`;
+
 const TILES: [Filter, keyof Summary][] = [["all", "total"], ["active", "active"], ["demo", "demo"], ["hold", "hold"], ["expired", "expired"], ["deleted", "deleted"]];
 
 /** The super admin's home: how many clients in each state, and the list of clinics. Search, filter and paging run on the server. */
@@ -86,6 +92,7 @@ export default function AdminHome() {
               <b>{c.name}</b> <span className={"sbadge " + c.state}>{t("cs_" + c.state)}</span>
               <div className="mu">{t("ownerLine", { m: c.owner_mobile })}{c.district ? ` · ${c.district}` : ""}{c.stateName ? `, ${c.stateName}` : ""}</div>
               <div className="mu">{t("doctors")} {c.doctors}/{c.max_doctors} · {t("nursesTitle")} {c.nurses}/{c.max_nurses} · {t("tokensToday", { n: c.tokensToday })}</div>
+              <div className="mu">🕒 {c.lastSeen ? `${t("lastUsed")}: ${(["owner", "doctor", "nurse"] as const).filter((r) => c.lastSeen?.[r]).map((r) => `${t("role_" + r)} ${when(c.lastSeen![r]!)}`).join(" · ")}` : t("neverUsed")}</div>
               {c.plan === "demo" || c.valid_till ? (
                 <div className="mu">{c.plan === "demo" ? t("demoRange", { a: dmy(c.valid_from ?? "–"), b: dmy(c.valid_till ?? "–") }) : t("validTill", { d: dmy(c.valid_till ?? "") })}{c.daysLeft !== null && c.daysLeft >= 0 ? ` · ${t("daysLeft", { n: c.daysLeft })}` : ""}</div>
               ) : null}

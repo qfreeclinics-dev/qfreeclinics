@@ -1,6 +1,7 @@
 import { superAccess } from "@/lib/access";
 import { addStaff, adminPageCounts, doctorsOfClinic, insertClinic, listClinicsLite, DbError, upsertUser } from "@/lib/db";
 import { appUrl, fail, json, readJson } from "@/lib/http";
+import { lastSeenByClinic } from "@/lib/lastSeen";
 import { clinicState, daysLeft, summarize } from "@/lib/plan";
 import { monthStartIso, todayIST } from "@/lib/time";
 import { cleanMobile, newClinicCode, parseClinic } from "@/lib/validate";
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
     .filter((x) => !text || (x.c.name + " " + x.c.owner_mobile + " " + (x.c.district ?? "") + " " + (x.c.state ?? "")).toLowerCase().includes(text));
   const page = matches.slice(0, limit);
   const counts = new Map((await adminPageCounts(page.map((x) => x.c.id), today0, monthStartIso())).map((r) => [r.clinic_id, r]));
+  const seen = await lastSeenByClinic();
   return json({
     today: today0,
     summary: summarize(all, today0),
@@ -35,6 +37,7 @@ export async function GET(req: Request) {
       const n = counts.get(c.id);
       return {
         id: c.id,
+        lastSeen: seen.get(c.id) ?? null,
         name: c.name,
         district: c.district,
         stateName: c.state,

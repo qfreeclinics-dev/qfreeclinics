@@ -1,5 +1,6 @@
 import { clinicsByIds, getClinic, getDoctor, staffOfClinic, staffOfMobile } from "./db.ts";
 import { fail } from "./http.ts";
+import { noteSeen } from "./lastSeen.ts";
 import { getSession } from "./session.ts";
 import type { ClinicRow, DoctorRow } from "./types.ts";
 
@@ -49,6 +50,7 @@ export async function clinicAccess(req: Request, idText: string, ownerOnly = fal
   // Same answer for "no such clinic" and "not yours", so ids cannot be probed.
   if (!role) return { ok: false, res: fail("NOT_FOUND", 404) };
   if (ownerOnly && role !== "owner" && role !== "super") return { ok: false, res: fail("FORBIDDEN", 403) };
+  if (role !== "super") await noteSeen(clinic.id, role, s.mobile);
   return { ok: true, mobile: s.mobile, role, clinic, doctorId, allowed };
 }
 
