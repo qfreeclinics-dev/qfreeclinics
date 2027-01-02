@@ -5,7 +5,7 @@ import { tokenNo } from "./numbering.ts";
 export type AlertKind = "booked" | "near" | "called" | "leave" | "break" | "resume" | "closed" | "finished" | "reminder" | "cancelled" | "self_cancelled" | "done";
 
 const T: Record<AlertKind, string> = {
-  booked: "{clinic}: Booked with {doctor}, {when}. Token {n}. Track it here: {url}",
+  booked: "{clinic}: {name}, booked with {doctor}, {when}. Token {n}. Track it here: {url}",
   near: "{clinic}: Token {n} with {doctor}. {ahead} patient(s) before you. Please come to the clinic. {url}",
   called: "{clinic}: Token {n}, it is your turn now with {doctor}. Please go in.",
   break: "{clinic}: {doctor} is on a short break till {until}. Token {n}: please expect about {mins} min delay. {url}",
