@@ -14,7 +14,7 @@ const T: Record<AlertKind, string> = {
   finished: "{clinic}: {doctor} cannot see more patients on {when} ({reason}). Your token {n} is cancelled by the clinic. Please book another day. {url}",
   cancelled: "{clinic}: Your token {n} with {doctor} on {when} is cancelled by the clinic. Please book another day. {url}",
   self_cancelled: "{clinic}: Your token {n} with {doctor} on {when} is cancelled, as you asked. {url}",
-  done: "{clinic}: Your visit with {doctor} is done. Thank you for visiting. Get well soon! 🌿",
+  done: "{clinic}: {name}, your visit with {doctor} is done.{next} Thank you for visiting. Get well soon! 🌿",
   reminder: "{clinic}: Reminder. Your time with {doctor} is {when}. Token {n}. Please be there. {url}",
   leave: "{clinic}: {doctor} is on leave on {when}. Your token {n} is cancelled. Please book another day. {url}",
 };
@@ -26,7 +26,7 @@ const REMINDER_LATE = "{clinic}: Reminder. Your time with {doctor} is {when}. To
 const NEAR_ONE = "{clinic}: Token {n} with {doctor}. Only 1 patient before you. Please be at the door. {url}";
 const NEAR_NEXT = "{clinic}: Token {n} with {doctor}. You are next. Please be at the door. {url}";
 
-export type SmsVars = { clinic: string; doctor: string; n: number | string; ahead?: number | string; when?: string; url?: string; until?: string; mins?: number | string; reason?: string };
+export type SmsVars = { clinic: string; doctor: string; n: number | string; ahead?: number | string; when?: string; url?: string; until?: string; mins?: number | string; reason?: string; name?: string; next?: string };
 
 export function smsText(kind: AlertKind, v: SmsVars): string {
   let tpl = T[kind];

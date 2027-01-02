@@ -27,6 +27,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     today,
     appName: (await clinicExtras(c.id)).appName ?? "",
     directBooking: Boolean((await clinicExtras(c.id)).directBooking),
+    nextVisit: !(await clinicExtras(c.id)).nextVisitOff,
     doctors: staff.filter((s) => s.role === "doctor").length,
     nurses: staff.filter((s) => s.role === "nurse").length,
   });
@@ -83,9 +84,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const appName = typeof body.app_name === "string" ? body.app_name.replace(/\s+/g, " ").trim().slice(0, 30) : undefined;
   const direct = typeof body.directBooking === "boolean" ? body.directBooking : undefined;
-  if (!Object.keys(patch).length && body.ownerMobile === undefined && appName === undefined && direct === undefined) return fail("INVALID_INPUT", 400);
+  const visits = typeof body.nextVisit === "boolean" ? body.nextVisit : undefined;
+  if (!Object.keys(patch).length && body.ownerMobile === undefined && appName === undefined && direct === undefined && visits === undefined) return fail("INVALID_INPUT", 400);
   if (Object.keys(patch).length) await updateClinic(c.id, patch);
-  if (appName !== undefined || direct !== undefined) await changeExtras(c.id, (x) => ({ ...x, appName: appName ?? x.appName, directBooking: direct ?? x.directBooking }));
+  if (appName !== undefined || direct !== undefined || visits !== undefined) await changeExtras(c.id, (x) => ({ ...x, appName: appName ?? x.appName, directBooking: direct ?? x.directBooking, nextVisitOff: visits === undefined ? x.nextVisitOff : !visits }));
   const limitsChanged = patch.max_doctors !== undefined || patch.max_nurses !== undefined;
   const result = limitsChanged ? await enforceLimits(c.id) : null;
   return json({ ok: true, ...(result ?? {}) });

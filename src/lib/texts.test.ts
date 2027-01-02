@@ -20,3 +20,9 @@ test("near text names how many are ahead, with special wording for 1 and 0", () 
   assert.match(smsText("near", { ...v, ahead: 0 }), /You are next/);
   assert.match(smsText("booked", v), /10:30/);
 });
+
+test("the visit done message names the patient, and the next visit when one is noted", () => {
+  const v = { clinic: "City Clinic", doctor: "Dr. Arun", n: 4, name: "Meena" };
+  assert.match(smsText("done", v), /^City Clinic: Meena, your visit with Dr\. Arun is done\. Thank you/);
+  assert.match(smsText("done", { ...v, next: " Next visit: 15-01-2027." }), /is done\. Next visit: 15-01-2027\. Thank you/);
+});

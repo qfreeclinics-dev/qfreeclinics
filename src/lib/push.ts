@@ -16,6 +16,7 @@ export interface PushPayload {
   body: string;
   url: string;
   tag?: string;
+  buzz?: boolean; // vibrate longer (see public/sw.js)
 }
 
 /** Returns "ok", "gone" (the phone unsubscribed: delete this subscription) or "error". */

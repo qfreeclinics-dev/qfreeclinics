@@ -2,6 +2,7 @@
 import { tokenNo } from "@/lib/numbering";
 import { to12 } from "@/lib/time12";
 import FinishDay from "./FinishDay";
+import VisitSheet from "./VisitSheet";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -36,6 +37,7 @@ export default function Dashboard({ id }: { id: string }) {
   const [forPatients, setForPatients] = useState(false);
   const walkinForm = useRef<HTMLFormElement>(null);
   const [past, setPast] = useState<"finished" | "dropped" | null>(null); // which list is open under today's counts
+  const [visit, setVisit] = useState<StaffTokenView | null>(null); // "next visit" being set for the patient inside
   const [onWa, setOnWa] = useState(true); // the typed mobile has WhatsApp
   const menu = useRef<HTMLDialogElement>(null);
   const times = useRef<HTMLDialogElement>(null);
@@ -340,12 +342,28 @@ export default function Dashboard({ id }: { id: string }) {
                 </div>
               </div>
             )}
-            <button className="btn full big" disabled={busy || !active || (!data.waiting.length && !data.serving)} onClick={async () => {
-              if (data.serving && !(await ask(t(data.waiting.length ? "confirmDoneNext" : "confirmDone", { n: data.serving.number, name: data.serving.name })))) return;
-              void act("next");
-            }}>
-              {data.waiting.length ? t(data.serving ? "nextPatient" : "callFirst") : t("finishVisit")}
-            </button>
+            <div className={data.serving && data.nextVisit ? "nv-two" : undefined}>
+              <button className="btn full big" disabled={busy || !active || (!data.waiting.length && !data.serving)} onClick={async () => {
+                if (data.serving && !(await ask(t(data.waiting.length ? "confirmDoneNext" : "confirmDone", { n: data.serving.number, name: data.serving.name })))) return;
+                void act("next");
+              }}>
+                {data.waiting.length ? t(data.serving || data.done ? "nextPatient" : "callFirst") : t("finishVisit")}
+              </button>
+              {data.serving && data.nextVisit && <button type="button" className="btn nv-btn" disabled={busy || !data.serving.mobile} onClick={() => setVisit(data.serving)}>📅 {t("nvTitle")}</button>}
+            </div>
+            {visit && d && (
+              <VisitSheet title={`${t("nvTitle")} · ${visit.name}`} doctors={data.doctors.filter((x) => x.active)} doctorId={d.id}
+                save={t("nvSaveDone")} onClose={() => setVisit(null)}
+                onSave={async (v) => {
+                  const r = await api(`/api/clinic/${id}/next-visits`, "POST", { tokenId: visit.id, doctorId: v.doctorId, dueOn: v.dueOn, reason: v.reason });
+                  if (!r.ok) return err(r.error);
+                  setVisit(null);
+                  setToast(t("nvSaved", { name: visit.name }));
+                  // this patient is finished; the next one is called only when the desk taps for it
+                  void act("done", visit.id);
+                  return null;
+                }} />
+            )}
             {data.serving && <button className="textbtn" disabled={busy} onClick={() => act("skip", data.serving?.id)}>{t("noShow")}</button>}
             <Msg text={msg} />
           </section>

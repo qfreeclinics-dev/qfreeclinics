@@ -11,6 +11,8 @@ export interface ClinicExtras {
   specialities?: string;
   /** Patients choose only the date: booking takes the next free time of it. Set by the super admin. */
   directBooking?: boolean;
+  /** "Next visit" switched off by the super admin. Absent = on. */
+  nextVisitOff?: boolean;
   /** Extra tokens by doctor id. */
   slots?: Record<string, ExtraSlots[]>;
   /** Today's tokens stopped for a while, by doctor id. */
@@ -35,3 +37,5 @@ export const doctorExtra = async (clinicId: number, doctorId: number): Promise<E
 export const doctorPaused = async (clinicId: number, doctorId: number, day: string) => pausedOn((await clinicExtras(clinicId)).paused?.[doctorId], day);
 
 export const doctorOnlineStopped = async (clinicId: number, doctorId: number) => onlineStopped((await clinicExtras(clinicId)).onlineOff, doctorId);
+
+export const nextVisitOn = async (clinicId: number) => !(await clinicExtras(clinicId)).nextVisitOff;

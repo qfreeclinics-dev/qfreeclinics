@@ -15,7 +15,8 @@ import { buildTokenView } from "./views.ts";
 import { pushConfigured, sendPush } from "./push.ts";
 import { dayKind, isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
 import { extraCount, extraWindows } from "./extra.ts";
-import { doctorExtra, doctorOnlineStopped, doctorPaused } from "./extrasOps.ts";
+import { doctorExtra, doctorOnlineStopped, doctorPaused, nextVisitOn } from "./extrasOps.ts";
+import { visitsOfMobile } from "./nextVisitDb.ts";
 import { pauseKind } from "./pause.ts";
 import { sendSms, smsConfigured } from "./sms.ts";
 import { smsText, type AlertKind } from "./texts.ts";
@@ -50,7 +51,7 @@ export function whenText(t: Pick<TokenRow, "day" | "slot_at">): string {
 export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: AlertKind, ahead?: number, extra: { until?: string; mins?: number; reason?: string; sms?: boolean } = {}): Promise<void> {
   if (!t.mobile) return;
   const url = `${appUrl()}/t/${t.code}`;
-  const vars = { clinic: c.name, doctor: d.name, n: t.number, ahead, when: whenText(t), ...extra };
+  const vars = { clinic: c.name, doctor: d.name, n: t.number, ahead, when: whenText(t), name: t.name, next: kind === "done" ? await nextVisitLine(c.id, t) : "", ...extra };
   const body = smsText(kind, { ...vars, url: "" }).replace(/\s*:?\s*$/, "").replace(/\s{2,}/g, " ").trim();
   // Seen only by someone who logged in with this number (OTP), also for a booking made without login.
   try {
@@ -61,7 +62,8 @@ export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: Aler
   let pushed = false;
   if (pushConfigured()) {
     for (const s of await subsOfMobile(t.mobile)) {
-      const r = await sendPush(s, { title: c.name, body, url: `/t/${t.code}`, tag: `t${t.id}` });
+      // "5 before you" and "your turn" shake the phone longer, so it is not missed in a pocket (Android only)
+      const r = await sendPush(s, { title: c.name, body, url: `/t/${t.code}`, tag: `t${t.id}`, buzz: kind === "near" || kind === "called" });
       if (r === "ok") pushed = true;
       if (r === "gone") await deleteSub(s.endpoint);
     }
@@ -77,6 +79,20 @@ export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: Aler
       console.error("SMS failed", kind, e);
       await logSms(c.id, t.mobile, kind, false);
     }
+  }
+}
+
+/** " Next visit: <date>." for the visit just noted for this patient; empty when there is none. Never stops the message. */
+async function nextVisitLine(clinicId: number, t: TokenRow): Promise<string> {
+  try {
+    if (!t.mobile || !(await nextVisitOn(clinicId))) return "";
+    const same = (a: string) => a.trim().toLowerCase() === t.name.trim().toLowerCase();
+    const mine = ((await visitsOfMobile(t.mobile, addDays(todayIST(), 1), clinicId)) ?? []).filter((v) => same(v.name));
+    const latest = mine.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    return latest ? ` Next visit: ${dmy(latest.due_on)}.` : "";
+  } catch (e) {
+    console.error("next visit for message failed", e);
+    return "";
   }
 }
 

@@ -238,6 +238,8 @@ export interface StaffView {
   slotsLeft?: number | null;
   /** the doctor shown is on leave today: no token of any kind */
   onLeave?: boolean;
+  /** "Next visit" is on for this clinic */
+  nextVisit?: boolean;
   /** the owner has switched online booking off for this doctor or the whole clinic */
   onlineStopped?: boolean;
   /** today's tokens stopped for this doctor */

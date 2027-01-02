@@ -9,7 +9,7 @@ import StaffAlerts from "./StaffAlerts";
 
 interface Me { isSuper?: boolean; clinics?: { id: number; role: string; slug: string }[] }
 let cache: Me | null = null; // /api/me once per page load
-type Info = { slug: string; tv: boolean };
+type Info = { slug: string; tv: boolean; visits: boolean };
 const infoCache: Record<string, Info> = {}; // so the menu opens with all its rows the next time
 
 const I = (d: ReactNode) => (
@@ -51,8 +51,8 @@ export default function StaffTabs({ id }: { id: string }) {
   const [clinic, setClinic] = useState<Info | null>(infoCache[id] ?? null);
   // whether the clinic has a TV screen (and its address, for the super admin, who is not on its staff list)
   useEffect(() => {
-    if (!open) return;
-    void api<{ clinic: { slug: string }; tvOn?: boolean }>(`/api/clinic/${id}/queue`).then((r) => r.ok && setClinic((infoCache[id] = { slug: r.data.clinic.slug, tv: Boolean(r.data.tvOn) })));
+    if (!open && infoCache[id]) return;
+    void api<{ clinic: { slug: string }; tvOn?: boolean; nextVisit?: boolean }>(`/api/clinic/${id}/queue`).then((r) => r.ok && setClinic((infoCache[id] = { slug: r.data.clinic.slug, tv: Boolean(r.data.tvOn), visits: Boolean(r.data.nextVisit) })));
   }, [open, id]);
   if (!role) return null;
   const base = `/clinic/${id}`;
@@ -61,6 +61,7 @@ export default function StaffTabs({ id }: { id: string }) {
   const links: [string, string][] = [
     ...(role === "owner" ? [[`${base}/doctors`, t("doctors")], [`${base}/nurses`, t("nursesTitle")], [`${base}/stats`, t("stats")]] as [string, string][] : []),
     ...(role === "doctor" && doc ? [[`${base}/doctors/${doc}`, t("tab_mine")]] as [string, string][] : []),
+    ...(clinic?.visits ? [[`${base}/next-visits`, t("nvList")]] as [string, string][] : []),
     [`${base}/leave`, t("leaveTab")],
     [`${base}/qr`, t("qrPoster")],
     ...(role === "owner" ? [[`${base}/settings`, t("settings")]] as [string, string][] : []),

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
+import { useMyVisits } from "./useMyVisits";
 
 interface Notice { id: number; title: string; body: string; url: string | null; created_at: string; read_at: string | null }
 
@@ -11,8 +12,13 @@ const I = (d: ReactNode) => (
 );
 
 /** The logged-in patient's bottom bar: the clinic's page, their appointments, and their profile. */
-export function PatientTabs({ slug, on }: { slug: string | null; on: "home" | "my" | "profile" }) {
+export function PatientTabs({ slug, on }: { slug: string | null; on: "home" | "my" | "visits" | "profile" }) {
   const { t } = useApp();
+  // the tab is there only when the clinic has "Next visit"
+  const { data: visits } = useMyVisits(slug);
+  // a red dot on "Next visit": one is due within 7 days and no token is booked for it yet
+  const week = new Date(Date.now() + 330 * 60000 + 7 * 86400000).toISOString().slice(0, 10);
+  const visitDue = Boolean(visits?.ready && visits.visits.some((v) => !v.booked && v.dueOn <= week));
   // a dot on "My appointments": red = a token for today, green = only a later day
   const [dot, setDot] = useState<"live" | "upcoming" | null>(null);
   useEffect(() => {
@@ -42,6 +48,13 @@ export function PatientTabs({ slug, on }: { slug: string | null; on: "home" | "m
         <span>{t("myAppointments")}</span>
         {dot && <em className={"navdot " + dot} role="img" aria-label={t(dot === "live" ? "dotToday" : "dotLater")} />}
       </Link>
+      {(visits?.ready || on === "visits") && (
+        <Link href={slug ? `/next-visits?c=${slug}` : "/next-visits"} className={on === "visits" ? "on" : ""} aria-current={on === "visits" ? "page" : undefined}>
+          {I(<><path d="M12 7v5l3 2" /><circle cx="12" cy="12" r="8.5" /></>)}
+          <span>{t("nvTitle")}</span>
+          {visitDue && <em className="navdot live" role="img" aria-label={t("nvDot")} />}
+        </Link>
+      )}
       <Link href="/profile" className={on === "profile" ? "on" : ""} aria-current={on === "profile" ? "page" : undefined}>
         {I(<><circle cx="12" cy="8" r="3.6" /><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" /></>)}
         <span>{t("navProfile")}</span>

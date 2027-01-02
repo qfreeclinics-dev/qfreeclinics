@@ -2,7 +2,7 @@
 import { tokenNo } from "@/lib/numbering";
 import { to12 } from "@/lib/time12";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
@@ -13,6 +13,7 @@ import LoginBox from "./LoginBox";
 import PushPrompt from "./PushPrompt";
 import ClinicSkeleton from "./ClinicSkeleton";
 import Timings from "./Timings";
+import PatientNextVisits from "./PatientNextVisits";
 import PoweredBy from "./PoweredBy";
 import { NoticeBell, PatientTabs } from "./PatientNav";
 import { rememberClinic } from "./home";
@@ -49,6 +50,7 @@ export default function PatientClinic({ slug }: { slug: string }) {
   const [last, setLast] = useState<Saved[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const jump = useRef(false); // came from "Book" on the Next visit page
 
   const loadMe = useCallback(async () => {
     const r = await api<Me>(`/api/me?clinic=${slug}`);
@@ -98,14 +100,36 @@ export default function PatientClinic({ slug }: { slug: string }) {
 
   // "Book appointment" on a doctor's profile comes back here with that doctor picked
   useEffect(() => {
-    const id = Number(new URLSearchParams(window.location.search).get("doctor"));
+    const q = new URLSearchParams(window.location.search);
+    const id = Number(q.get("doctor"));
     if (id > 0) setDid(id);
+    // "Book" on the Next visit page also brings the date and the patient's name
+    const on = q.get("day") ?? "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(on) && on >= todayIST()) {
+      setDay(on);
+      jump.current = true;
+    }
+    if (q.get("name")) setName(q.get("name")!.slice(0, 40));
   }, []);
 
   // bring the free times into view once a doctor is picked
   useEffect(() => {
     if (did) document.getElementById("times")?.scrollIntoView({ behavior: "smooth" });
   }, [did, data !== null]);
+
+  // the page grows while it loads, so the calendar is brought to the top once more when everything is in
+  useEffect(() => {
+    if (!jump.current || !data || !me || !slots) return;
+    jump.current = false;
+    setTimeout(() => document.getElementById("times")?.scrollIntoView({ behavior: "smooth" }), 300);
+  }, [data, me, slots]);
+
+  // a day picked for them (from "Next visit") can be far along the strip: slide it into view
+  useEffect(() => {
+    const chip = document.querySelector<HTMLElement>(".pr-days [aria-selected=true]");
+    const strip = chip?.parentElement;
+    if (chip && strip) strip.scrollLeft += chip.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - chip.clientWidth) / 2;
+  }, [day, did, data !== null]);
 
   // after a time is tapped, take the patient to the name and mobile boxes (the form appears on the next frame)
   function toForm() {
@@ -256,6 +280,18 @@ export default function PatientClinic({ slug }: { slug: string }) {
       {loggedIn && staff && <Link className="btn full" href={`/clinic/${staff.id}`}>{t("openStaff", { role: t("role_" + staff.role) })}</Link>}
 
       {loggedIn && <PushPrompt />}
+
+      {loggedIn && !staff && (
+        <PatientNextVisits slug={slug} doctors={data.doctors}
+          onBook={(v) => {
+            setDid(v.doctorId);
+            setDay(v.dueOn);
+            setName(v.name);
+            setMsg(null);
+            // the same doctor may already be open: bring the times into view all the same
+            requestAnimationFrame(() => document.getElementById("times")?.scrollIntoView({ behavior: "smooth" }));
+          }} />
+      )}
 
       <ol className="cp-steps">
         <li><b>1</b>{t("cp_step1")}</li>
