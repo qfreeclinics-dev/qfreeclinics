@@ -22,20 +22,29 @@ export async function enablePush(): Promise<PushResult> {
     const reg = await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k.data.key) }));
-    const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-    const r = await api("/api/push/subscribe", "POST", { endpoint: j.endpoint, keys: j.keys });
-    return r.ok ? "ok" : "error";
+    return (await save(sub)) ? "ok" : "error";
   } catch {
     return "error";
   }
 }
 
-/** true when this browser already allowed notifications and has a subscription. */
+/** Saves this phone's subscription under whoever is logged in now. */
+async function save(sub: PushSubscription): Promise<boolean> {
+  const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+  return (await api("/api/push/subscribe", "POST", { endpoint: j.endpoint, keys: j.keys })).ok;
+}
+
+/**
+ * true when this browser already allowed notifications and has a subscription. A phone is registered to one number, so it is
+ * saved again here: after logging in with another number, the alerts must come for that number, without asking a second time.
+ */
 export async function pushActive(): Promise<boolean> {
   if (!pushSupported() || Notification.permission !== "granted") return false;
   try {
     const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-    return Boolean(reg && (await reg.pushManager.getSubscription()));
+    const sub = await reg?.pushManager.getSubscription();
+    if (sub) void save(sub).catch(() => {});
+    return Boolean(sub);
   } catch {
     return false;
   }
