@@ -674,6 +674,7 @@
   "nvWarn_off": "The doctor does not sit that day",
   "nvAdd": "Add next visit",
   "nvDot": "A visit is due within 7 days and is not booked",
+  "pushWait": "Turning on…",
   "nvToday": "Today",
   "nvTomorrow": "Tomorrow",
   "nvInDays": "In {n} days",

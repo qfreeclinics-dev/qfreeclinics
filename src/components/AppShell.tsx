@@ -48,7 +48,7 @@ export default function AppShell() {
     <div className="splash" aria-hidden="true">
       <i />
       <b />
-      <small>QFree Clinics</small>
+      <small><span className="by">Powered by </span>QFree Clinics</small>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { api } from "./client";
 import { useApp } from "./AppProvider";
 import { Card, ClinicMark, Page, useBrand } from "./ui";
 import LoginBox from "./LoginBox";
+import PoweredBy from "./PoweredBy";
 import { homeClinic } from "./home";
 
 interface Me {
@@ -43,6 +44,7 @@ export default function LoginForm({ owner = false, onDone }: { owner?: boolean; 
       <Card>
         <LoginBox onDone={done} admin={admin} clinic={admin ? null : homeClinic()} />
       </Card>
+      {brand && <PoweredBy />}
     </Page>
   );
 }

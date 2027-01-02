@@ -34,6 +34,7 @@ export default function PushPrompt() {
   const [res, setRes] = useState<PushResult | null>(null);
   const [needsHomeScreen, setNeedsHomeScreen] = useState(false);
   const [modal, setModal] = useState(false);
+  const [busy, setBusy] = useState(false); // registering the phone takes a few seconds
   const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -67,7 +68,9 @@ export default function PushPrompt() {
   }, [modal]);
 
   async function allow() {
+    setBusy(true);
     const r = await enablePush();
+    setBusy(false);
     setRes(r);
     if (r === "ok") {
       setModal(false);
@@ -86,6 +89,7 @@ export default function PushPrompt() {
 
   if (!show) return null;
   const blocked = res === "denied";
+  const label = (idle: string) => (busy ? <><i className="spin" aria-hidden="true" />{t("pushWait")}</> : idle);
   return (
     <>
       <Card tone="info">
@@ -93,8 +97,8 @@ export default function PushPrompt() {
         {needsHomeScreen ? (
           <p className="hint">{t("push_unsupported")}</p>
         ) : (
-          <button className="btn full" onClick={allow}>
-            {t("pushEnable")}
+          <button className="btn full" onClick={allow} disabled={busy}>
+            {label(t("pushEnable"))}
           </button>
         )}
         {res && res !== "ok" && <p className="err">{t("push_" + res)}</p>}
@@ -112,8 +116,8 @@ export default function PushPrompt() {
           <p className="hint">{t(blocked ? "pushBlockedSteps" : "pushHow")}</p>
           {res && res !== "ok" && !blocked && <p className="err">{t("push_" + res)}</p>}
           <div className="ask-row">
-            <button type="button" className="btn ghost" onClick={later}>{t("pushLater")}</button>
-            {!blocked && <button type="button" className="btn" onClick={allow}>{t("pushAllow")}</button>}
+            <button type="button" className="btn ghost" onClick={later} disabled={busy}>{t("pushLater")}</button>
+            {!blocked && <button type="button" className="btn" onClick={allow} disabled={busy}>{label(t("pushAllow"))}</button>}
           </div>
         </dialog>
       )}

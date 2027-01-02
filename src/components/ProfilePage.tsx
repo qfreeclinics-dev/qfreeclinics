@@ -7,6 +7,7 @@ import { ask } from "./ask";
 import { homeClinic, leave } from "./home";
 import { Card, Msg, Page, Skeleton, useErr } from "./ui";
 import { NoticeBell, PatientTabs } from "./PatientNav";
+import PoweredBy from "./PoweredBy";
 
 /** The patient's profile: their name (used to fill in bookings), the mobile they logged in with, and logout. */
 export default function ProfilePage() {
@@ -55,6 +56,7 @@ export default function ProfilePage() {
         </Card>
       </form>
       <button type="button" className="btn ghost full" onClick={logout}>{t("logout")}</button>
+      <PoweredBy />
     </Page>
   );
 }
