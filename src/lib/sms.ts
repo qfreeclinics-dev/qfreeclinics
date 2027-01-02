@@ -25,10 +25,10 @@ const DLT: Partial<Record<SmsKind, { env: string; vars: string[] }>> = {
   near: { env: "SMS_TEMPLATE_NEAR", vars: ["clinic", "n", "doctor", "ahead", "url"] },
 };
 
-/** Alerts are sent by SMS only when the key, the sender id and both templates are set. */
+/** Alert SMS is off (only the login OTP is sent) unless SMS_ALERTS=on and the key, the sender id and both templates are set. */
 export function smsConfigured(): boolean {
   const e = process.env;
-  return Boolean(e.SMS_API_KEY && e.SMS_SENDER_ID && e.SMS_TEMPLATE_BOOKED && e.SMS_TEMPLATE_NEAR);
+  return Boolean(e.SMS_ALERTS === "on" && e.SMS_API_KEY && e.SMS_SENDER_ID && e.SMS_TEMPLATE_BOOKED && e.SMS_TEMPLATE_NEAR);
 }
 
 async function sendDlt(job: SmsJob): Promise<void> {

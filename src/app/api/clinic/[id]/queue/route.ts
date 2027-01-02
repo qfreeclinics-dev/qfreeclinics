@@ -30,6 +30,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     extras: { appName: extras.appName ?? "", specialities: extras.specialities ?? "" },
     onLeave: d ? dayKind(day, [], await daysOfDoctor(d.id, day, day)) === "leave" : false,
     nextVisit: !extras.nextVisitOff,
+    slotBooking: !extras.directBooking,
     onlineStopped: d ? onlineStopped(extras.onlineOff, d.id) : false,
     paused: pausedOn(d ? extras.paused?.[d.id] : undefined, day),
     slotsLeft: d ? await slotsLeft(d, tokens, extras.slots?.[d.id] ?? [], day) : null,

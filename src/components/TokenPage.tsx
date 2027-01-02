@@ -15,6 +15,7 @@ import InstallApp from "./InstallApp";
 import { rememberClinic } from "./home";
 import { keepToken } from "./savedTokens";
 import { MIN_LATER } from "@/lib/queue";
+import { farFromSlot } from "@/lib/reminder";
 import type { TokenView } from "@/lib/types";
 
 export default function TokenPage({ code }: { code: string }) {
@@ -65,8 +66,7 @@ export default function TokenPage({ code }: { code: string }) {
   }
 
   const s = data.status;
-  // a time the patient picked is theirs; a time the system gave follows the live line
-  const picked = data.slotTime !== null && !data.autoTime;
+  const far = data.slotTime !== null && farFromSlot(`${data.day}T${data.slotTime}:00+05:30`, Date.now());
   const live = s === "waiting" || s === "serving" || s === "skipped";
   const upcomingDay = live && !data.isToday;
   const canLater = data.canManage && !data.waitlist && s === "waiting" && data.isToday && data.behind >= MIN_LATER && data.postponesLeft > 0 && data.ahead !== null;
@@ -102,27 +102,31 @@ export default function TokenPage({ code }: { code: string }) {
           </>
         ) : s === "waiting" && data.isToday ? (
           <>
-            {/* the doctor is ahead: line numbers would read as "go now", so only the booked time is shown */}
-            {!(picked && data.earlyMin > 0) && !(picked && data.ahead === 0 && (data.estWait ?? 0) > 30) && (
+            {/* a booked time still far away: line numbers would read as "go now" */}
+            {!far && (
               <div className="min-two">
                 <div><b>{data.serving === null ? "–" : tokenNo(data.serving)}</b><span>{t("nowServing")}</span></div>
                 <div><b>{data.ahead ?? "–"}</b><span>{t("aheadShort")}</span></div>
-                <div><b>{data.estWait ?? "–"}</b><span>{t("minsWaitShort")}</span></div>
+                <div><b>{data.avgMinutes}</b><span>{t("perPatientShort")}</span></div>
               </div>
             )}
-            {/* the time they were given, next to the time to go now: the same unless the line moved */}
+            {/* the booked time stays the main thing; an expected time is added only when the doctor is late */}
             <div className="min-when">
-              {data.slotTime && <p><span>{t("bookedTime")}</span><b>{to12(data.slotTime)}</b></p>}
-              {(picked && data.delayMin === 0) || data.etaTime ? <p className="go"><span>{t("comeNow")}</span><b>{to12((picked && data.delayMin === 0 ? data.slotTime : data.etaTime) ?? "")}</b></p> : null}
+              {data.slotTime
+                ? <p className="go"><span>{t("bookedTime")}</span><b>{to12(data.slotTime)}</b></p>
+                : data.etaTime ? <p className="go"><span>{t("comeNow")}</span><b>{to12(data.etaTime)}</b></p> : null}
             </div>
-            {picked && data.delayMin > 0 && <p className="late">{t("lateBy", { n: duration(data.delayMin), slot: data.slotTime ?? "" })}</p>}
-            {data.earlyMin > 0 && <p className="min-calm">{picked ? t("earlyBy", { slot: data.slotTime ?? "" }) : t("comeSoon")}</p>}
-            <p className="min-tip">🔔 {t(picked ? "alertSlot" : "alertShort")}</p>
+            {data.slotTime && data.delayMin > 0 && data.etaTime && (
+              <p className="late">{t(brk?.active ? "lateBreak" : data.notStarted ? "lateNotStarted" : "lateExpected", { n: duration(data.delayMin), time: data.etaTime })}</p>
+            )}
+            {data.earlyMin > 0 && !far && <p className="min-calm">{data.slotTime ? t("earlyBy", { slot: data.slotTime }) : t("comeSoon")}</p>}
+            <p className="min-tip">🔔 {t(far ? "alertSlot" : "alertShort")}</p>
           </>
         ) : (
           <>
             <p className="min-pill">{upcomingDay ? t("tk_upcoming") : t("tk_" + s)}</p>
-            {upcomingDay && <p className="min-time"><b>{data.slotTime ? to12(data.slotTime) : ""}</b><span>{dayLabel(data.day)}</span></p>}
+            {(upcomingDay || s === "skipped") && data.slotTime && <div className="min-when"><p className="go"><span>{t("bookedTime")}</span><b>{to12(data.slotTime)}</b></p></div>}
+            {upcomingDay && data.slotTime && <p className="min-tip">🔔 {t("alertSlot")}</p>}
           </>
         )}
       </section>

@@ -51,13 +51,12 @@ export default function Landing() {
                 <div className="min-two">
                   <div><b>9</b><span>{t("nowServing")}</span></div>
                   <div><b>2</b><span>{t("aheadShort")}</span></div>
-                  <div><b>18</b><span>{t("minsWaitShort")}</span></div>
+                  <div><b>9</b><span>{t("perPatientShort")}</span></div>
                 </div>
                 <div className="min-when">
-                  <p><span>{t("bookedTime")}</span><b>6:30 PM</b></p>
-                  <p className="go"><span>{t("comeNow")}</span><b>6:30 PM</b></p>
+                  <p className="go"><span>{t("bookedTime")}</span><b>6:30 PM</b></p>
                 </div>
-                <p className="min-tip">🔔 {t("alertSlot")}</p>
+                <p className="min-tip">🔔 {t("alertShort")}</p>
               </section>
             </div>
           </div>

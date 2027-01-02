@@ -15,6 +15,8 @@ import { Card, Msg, Page, useErr, Skeleton, Notice } from "./ui";
 import { ask } from "./ask";
 import StaffAlerts from "./StaffAlerts";
 import { breakMinutesLeft } from "@/lib/brk";
+import { farFromSlot } from "@/lib/reminder";
+import { istParts } from "@/lib/slots";
 import ShortBreak from "./ShortBreak";
 import TokenShare, { type Issued } from "./TokenShare";
 import type { QueueState, StaffTokenView, StaffView } from "@/lib/types";
@@ -50,6 +52,10 @@ export default function Dashboard({ id }: { id: string }) {
   }, [toast]);
   const [picked, setPicked] = useState<"line" | "wait" | "absent" | null>(null);
   const [wMobile, setWMobile] = useState("");
+  // slot booking clinics: today's free times for the walk-in form; none chosen = the first free one
+  const [wSlot, setWSlot] = useState("");
+  const [free, setFree] = useState<{ doctor: number; slots: { at: string; time: string }[] }>({ doctor: 0, slots: [] });
+  const [slotsAsked, setSlotsAsked] = useState(0);
   const [last, setLast] = useState<Issued | null>(null);
 
   useEffect(() => {
@@ -59,6 +65,16 @@ export default function Dashboard({ id }: { id: string }) {
   useEffect(() => {
     if (data?.clinic.slug) rememberClinic(data.clinic.slug);
   }, [data?.clinic.slug]);
+
+  const slotDoctor = data?.slotBooking ? data.doctor?.id : undefined;
+  useEffect(() => {
+    if (!slotDoctor) return;
+    let stale = false;
+    void api<{ slots?: { at: string; time: string; free: boolean }[] }>(`/api/clinic/${id}/schedule?doctor=${slotDoctor}`, "GET").then((r) => {
+      if (!stale && r.ok) setFree({ doctor: slotDoctor, slots: (r.data.slots ?? []).filter((s) => s.free) });
+    });
+    return () => { stale = true; };
+  }, [id, slotDoctor, data?.issued, data?.cancelled, slotsAsked]);
 
   if (!data) {
     return (
@@ -84,6 +100,9 @@ export default function Dashboard({ id }: { id: string }) {
   const giving = active && !onLeave;
   const onBreak = Boolean(d && breakMinutesLeft(d, Date.now()) > 0);
   const paused = data.paused ?? { online: false, walkin: false };
+  const freeSlots = data.slotBooking && free.doctor === d?.id ? free.slots : [];
+  // a time chosen earlier that is no longer free counts as not chosen
+  const chosen = freeSlots.some((s) => s.at === wSlot) ? wSlot : "";
 
   async function act(action: string, tokenId?: number) {
     if (!d) return;
@@ -124,16 +143,18 @@ export default function Dashboard({ id }: { id: string }) {
     if (!d) return;
     setBusy(true);
     setMsg(null);
-    const r = await api<{ number?: number; name?: string; mobile?: string | null; link?: string; slotTime?: string | null }>(`/api/clinic/${id}/walkin`, "POST", { doctorId: d.id, name: wName, mobile: wMobile, extra });
+    const r = await api<{ number?: number; name?: string; mobile?: string | null; link?: string; slotTime?: string | null }>(`/api/clinic/${id}/walkin`, "POST", { doctorId: d.id, name: wName, mobile: wMobile, extra, slotAt: extra ? undefined : chosen || undefined });
     setBusy(false);
     if (r.ok && r.data.number) {
       setLast({ number: r.data.number, name: r.data.name ?? wName, mobile: r.data.mobile ?? null, link: r.data.link ?? "", doctor: d.name, slotTime: r.data.slotTime ?? null, whatsapp: onWa });
       setOnWa(true);
       setWName("");
       setWMobile("");
+      setWSlot("");
     } else {
       setMsg(err(r.error));
       if (r.error === "FULL" || r.error === "CLOSED" || r.error === "NO_SLOT") setNeedExtra(true);
+      setSlotsAsked((n) => n + 1); // the chosen time may have just gone
     }
     reload();
   }
@@ -298,6 +319,14 @@ export default function Dashboard({ id }: { id: string }) {
                 <label>{t("mobileOptional")}<input inputMode="numeric" value={wMobile} onChange={(e) => setWMobile(mobileInput(e.target.value))} /></label>
               </div>
               {wMobile && <label className="check wa-same"><input type="checkbox" checked={onWa} onChange={(e) => setOnWa(e.target.checked)} /><span>{t("sameWa")}</span></label>}
+              {giving && freeSlots.length > 0 && (
+                <label>{t("slotOptional")}
+                  <select value={chosen} onChange={(e) => setWSlot(e.target.value)} onFocus={() => setSlotsAsked((n) => n + 1)}>
+                    <option value="">{t("firstFreeSlot")}</option>
+                    {freeSlots.map((s) => <option key={s.at} value={s.at}>{to12(s.time)}</option>)}
+                  </select>
+                </label>
+              )}
               <button className="btn full" disabled={busy || !giving || paused.walkin}>{t("issueToken")}</button>
               {giving && (
                 <div className="extra">
@@ -344,10 +373,16 @@ export default function Dashboard({ id }: { id: string }) {
             )}
             <div className={data.serving && data.nextVisit ? "nv-two" : undefined}>
               <button className="btn full big" disabled={busy || !active || (!data.waiting.length && !data.serving)} onClick={async () => {
-                if (data.serving && !(await ask(t(data.waiting.length ? "confirmDoneNext" : "confirmDone", { n: data.serving.number, name: data.serving.name })))) return;
-                void act("next");
+                // with slot booking the next patient may not be there yet: "Done" only finishes the one inside
+                const only = data.serving && data.slotBooking;
+                if (data.serving && !(await ask(t(!only && data.waiting.length ? "confirmDoneNext" : "confirmDone", { n: data.serving.number, name: data.serving.name })))) return;
+                // the next one in line booked for much later: ask before calling them hours early
+                const next = data.waiting[0];
+                if (!only && next?.slotTime && farFromSlot(`${istParts(new Date().toISOString()).day}T${next.slotTime}:00+05:30`, Date.now())
+                  && !(await ask(t("confirmEarlyCall", { n: tokenNo(next.number), name: next.name, time: to12(next.slotTime) })))) return;
+                void (only ? act("done", data.serving?.id) : act("next"));
               }}>
-                {data.waiting.length ? t(data.serving || data.done ? "nextPatient" : "callFirst") : t("finishVisit")}
+                {data.serving && data.slotBooking ? t("deskDone") : data.waiting.length ? t(data.serving || data.done ? "nextPatient" : "callFirst") : t("finishVisit")}
               </button>
               {data.serving && data.nextVisit && <button type="button" className="btn nv-btn" disabled={busy || !data.serving.mobile} onClick={() => setVisit(data.serving)}>📅 {t("nvTitle")}</button>}
             </div>

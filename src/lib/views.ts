@@ -1,8 +1,9 @@
 // Turns database rows into the small objects the screens need. Pure functions, so they can be tested.
-import { aheadOf, avgServiceMinutes, delayMinutes, estimateWaitMinutes, hasActualAverage, isExtra, servingToken, summarize, waitingOrder, type QTok } from "./queue.ts";
+import { aheadOf, avgServiceMinutes, delayMinutes, doctorActive, estimateWaitMinutes, hasActualAverage, isExtra, servingToken, summarize, waitingOrder, type QTok } from "./queue.ts";
 import { isLive } from "./plan.ts";
 import { shownNumber } from "./numbering.ts";
 import { breakActive, breakMinutesLeft } from "./brk.ts";
+import { farFromSlot } from "./reminder.ts";
 import { bookingWindow } from "./leave.ts";
 import { formatHours, istParts } from "./slots.ts";
 import type { ClinicRow, ClinicView, DoctorRow, DoctorView, HourRow, StaffTokenView, StaffView, TokenRow, TokenView } from "./types.ts";
@@ -87,8 +88,9 @@ export function buildTokenView(c: ClinicRow, d: DoctorRow, todays: QTok[], token
   if (lineWait !== null && token.slot_at) {
     const toSlot = Math.ceil((new Date(token.slot_at).getTime() - nowMs) / 60000);
     const diff = lineWait - toSlot;
-    const started = serving !== null || live.some((t) => t.status === "done");
-    if (diff < 5) {
+    const started = doctorActive(live, nowMs);
+    if (farFromSlot(token.slot_at, nowMs)) wait = Math.max(lineWait, toSlot);
+    else if (diff < 5) {
       if (started && diff <= -5) earlyMin = -diff;
       else wait = Math.max(0, toSlot);
     }
@@ -111,6 +113,7 @@ export function buildTokenView(c: ClinicRow, d: DoctorRow, todays: QTok[], token
     delayMin: lineWait === null ? 0 : delayMinutes(token.slot_at, nowMs, lineWait),
     earlyMin,
     avgActual: hasActualAverage(live),
+    notStarted: isToday && !live.some((t) => t.status === "serving" || t.status === "done"),
     serving: serving ? serving.number : null,
     servingExtra: serving !== null && isExtra(serving, live),
     guest: token.source === "guest",

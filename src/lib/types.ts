@@ -204,6 +204,8 @@ export interface TokenView {
   /** Minutes behind the booked time (0 = on time, or no booked time). */
   delayMin: number;
   /** The average comes from today's real visits, not from the clinic setting. */
+  /** nobody has been seen by this doctor today */
+  notStarted?: boolean;
   avgActual: boolean;
   serving: number | null;
   servingExtra: boolean;
@@ -242,6 +244,8 @@ export interface StaffView {
   onLeave?: boolean;
   /** "Next visit" is on for this clinic */
   nextVisit?: boolean;
+  /** patients pick their own time here: the desk finishes one, and calls the next only when they have come */
+  slotBooking?: boolean;
   /** the owner has switched online booking off for this doctor or the whole clinic */
   onlineStopped?: boolean;
   /** today's tokens stopped for this doctor */

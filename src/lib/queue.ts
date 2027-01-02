@@ -1,4 +1,4 @@
-import { pickedOwnTime } from "./reminder.ts";
+import { farFromSlot } from "./reminder.ts";
 // The queue rules, kept free of any database or framework code so they can be tested.
 
 export type TokenStatus = "waiting" | "serving" | "done" | "skipped" | "cancelled";
@@ -46,29 +46,51 @@ export function servingToken<T extends QTok>(tokens: T[]): T | null {
   return tokens.find((t) => t.status === "serving") ?? null;
 }
 
+/**
+ * The doctor is seeing patients right now: somebody is inside, or came out in the last 15 minutes. A morning session that
+ * ended before a break does not count, so a later patient is never asked to come while nobody is there.
+ */
+export const doctorActive = (tokens: QTok[], nowMs: number) =>
+  tokens.some((t) => t.status === "serving" || (t.status === "done" && Boolean(t.finished_at) && nowMs - new Date(t.finished_at as string).getTime() <= 15 * 60000));
+
 /** How many waiting patients are before this token. null when the token is not waiting. */
 export function aheadOf(tokens: QTok[], id: number): number | null {
   const i = waitingOrder(tokens).findIndex((t) => t.id === id);
   return i < 0 ? null : i;
 }
 
-/** Average minutes a patient spends with the doctor, from today's finished visits (last 10). Falls back to the clinic setting. */
-export function avgServiceMinutes(tokens: QTok[], fallback: number): number {
-  const mins = tokens
-    .filter((t) => t.status === "done" && t.called_at && t.finished_at)
-    .sort((a, b) => new Date(a.finished_at as string).getTime() - new Date(b.finished_at as string).getTime())
-    .map((t) => (new Date(t.finished_at as string).getTime() - new Date(t.called_at as string).getTime()) / 60000)
+const SESSION_GAP_MIN = 45;
+
+/**
+ * Today's real visit lengths of the session going on now (last 10): a longer gap, such as the afternoon rest, starts a new
+ * session, so an evening is not timed by how the morning went.
+ */
+function sessionVisits(tokens: QTok[]): number[] {
+  const time = (iso: string) => new Date(iso).getTime();
+  const gap = (from: string, to: string) => time(to) - time(from) > SESSION_GAP_MIN * 60000;
+  let run: QTok[] = [];
+  for (const t of tokens.filter((x) => x.status === "done" && x.called_at && x.finished_at).sort((a, b) => time(a.finished_at as string) - time(b.finished_at as string))) {
+    if (run.length && gap(run[run.length - 1].finished_at as string, t.called_at as string)) run = [];
+    run.push(t);
+  }
+  const inside = tokens.find((t) => t.status === "serving" && t.called_at);
+  if (inside && run.length && gap(run[run.length - 1].finished_at as string, inside.called_at as string)) run = [];
+  return run
+    .map((t) => (time(t.finished_at as string) - time(t.called_at as string)) / 60000)
     .filter((m) => m >= 0.5 && m <= 60)
     .slice(-10);
+}
+
+/** Average minutes a patient spends with the doctor. Falls back to the clinic setting until this session has 3 visits. */
+export function avgServiceMinutes(tokens: QTok[], fallback: number): number {
+  const mins = sessionVisits(tokens);
   if (mins.length < 3) return fallback;
   const avg = mins.reduce((s, m) => s + m, 0) / mins.length;
   return Math.min(45, Math.max(1, Math.round(avg * 10) / 10));
 }
 
-/** True when the average comes from today's real visits (3 or more), not from the clinic setting. */
-export function hasActualAverage(tokens: QTok[]): boolean {
-  return tokens.filter((t) => t.status === "done" && t.called_at && t.finished_at && (new Date(t.finished_at).getTime() - new Date(t.called_at).getTime()) / 60000 >= 0.5 && (new Date(t.finished_at).getTime() - new Date(t.called_at).getTime()) / 60000 <= 60).length >= 3;
-}
+/** True when the average comes from real visits (3 or more), not from the clinic setting. */
+export const hasActualAverage = (tokens: QTok[]) => sessionVisits(tokens).length >= 3;
 
 /** Minutes the patient is running late against the booked time: 0 when on time or less than 5 minutes off. */
 export function delayMinutes(slotAtIso: string | null, nowMs: number, waitMinutes: number): number {
@@ -126,13 +148,15 @@ const flagOf = (t: QTok, l: Level) => (l === 5 ? t.n5_sent_at : l === 3 ? t.n3_s
  * If the line jumps (for example from 6 to 2 ahead), only the smallest level reached is sent, and the bigger levels
  * are marked as sent too (`claim`), so nobody gets three messages at once.
  */
-export function pickAlerts<T extends QTok>(tokens: T[]): { called: T[]; near: { token: T; ahead: number; level: Level; claim: Level[] }[] } {
+export function pickAlerts<T extends QTok>(tokens: T[], nowMs: number = Date.now()): { called: T[]; near: { token: T; ahead: number; level: Level; claim: Level[] }[] } {
   const called = tokens.filter((t) => t.status === "serving" && t.mobile && !t.called_sent_at);
   const near: { token: T; ahead: number; level: Level; claim: Level[] }[] = [];
+  const active = doctorActive(tokens, nowMs);
   waitingOrder(tokens).forEach((token, ahead) => {
     if (!token.mobile) return;
     if (token.waitlist) return; // no time to promise them: they are told when called
-    if (pickedOwnTime(token)) return; // they get one reminder before their time instead
+    if (farFromSlot(token.slot_at, nowMs)) return; // not yet: nothing is claimed, so it is sent when their time is near
+    if (!active && token.slot_at) return; // doctor not there: the booked time stands
     const reached = LEVELS.filter((l) => ahead <= l);
     if (!reached.length) return;
     const level = reached[reached.length - 1]; // LEVELS is 5,3,1 so the last one reached is the smallest

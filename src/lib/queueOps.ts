@@ -10,7 +10,7 @@ import { afterLastSlot, planJoin, slotWindows, type JoinPlan } from "./joinQueue
 import { breakMinutesLeft, type BreakPlan } from "./brk.ts";
 import { bookingWindow, STAFF_BOOK_DAYS } from "./leave.ts";
 import { aheadOf, avgServiceMinutes, LEVELS, countsToLimit, pickAlerts, servingToken, waitingOrder, type Level } from "./queue.ts";
-import { breakConcerns, reminderDue } from "./reminder.ts";
+import { farFromSlot, breakConcerns, reminderDue } from "./reminder.ts";
 import { buildTokenView } from "./views.ts";
 import { clinicIcon, pushConfigured, sendPush } from "./push.ts";
 import { dayKind, isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
@@ -48,7 +48,7 @@ export function whenText(t: Pick<TokenRow, "day" | "slot_at">): string {
  * Tells one patient: in-app notification (always, it is also their history), web push, and SMS.
  * SMS is the fallback: it is sent only when push did not reach the patient (or for a nurse-made booking).
  */
-export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: AlertKind, ahead?: number, extra: { until?: string; mins?: number; reason?: string; sms?: boolean } = {}): Promise<void> {
+export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: AlertKind, ahead?: number, extra: { until?: string; mins?: number; reason?: string; sms?: boolean; eta?: string } = {}): Promise<void> {
   if (!t.mobile) return;
   const url = `${appUrl()}/t/${t.code}`;
   const vars = { clinic: c.name, doctor: d.name, n: t.number, ahead, when: whenText(t), name: t.name, next: kind === "done" ? await nextVisitLine(c.id, t) : "", ...extra };
@@ -96,11 +96,17 @@ async function nextVisitLine(clinicId: number, t: TokenRow): Promise<string> {
   }
 }
 
+/** " Expected about 5:50 PM." for a message; empty when the token has no estimate. */
+function expected(c: ClinicRow, d: DoctorRow, todays: TokenRow[], t: TokenRow, nowMs: number): string {
+  const eta = buildTokenView(c, d, todays, t, todayIST(), null, nowMs).etaTime;
+  return eta ? ` Expected about ${to12(eta)}.` : "";
+}
+
 /** Sends one "your time is coming" reminder, with how late the doctor is. false when it was sent before. */
 export async function remind(c: ClinicRow, d: DoctorRow, t: TokenRow, todays: TokenRow[], nowMs: number = Date.now()): Promise<boolean> {
   if (!(await claimReminder(t.id))) return false;
   const late = buildTokenView(c, d, todays, t, todayIST(), null, nowMs).delayMin;
-  await notify(c, d, t, "reminder", undefined, late >= 10 ? { mins: late } : {});
+  await notify(c, d, t, "reminder", undefined, late >= 10 ? { mins: late, eta: expected(c, d, todays, t, nowMs) } : {});
   return true;
 }
 
@@ -113,7 +119,8 @@ export async function runAlerts(c: ClinicRow, d: DoctorRow): Promise<void> {
   for (const t of tokens.filter((x) => reminderDue(x, Date.now()))) await remind(c, d, t, tokens);
   for (const { token, ahead, level, claim } of near) {
     const also = claim.filter((l) => l !== level).map((l) => COL[l]);
-    if (await claimAlert(token.id, COL[level], also)) await notify(c, d, token, "near", ahead, { sms: claim.includes(5) });
+    if (!(await claimAlert(token.id, COL[level], also))) continue;
+    await notify(c, d, token, "near", ahead, { sms: claim.includes(5), eta: expected(c, d, tokens, token, Date.now()) });
   }
 }
 
@@ -201,7 +208,8 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
 
   later(async () => {
     if (token.mobile) await upsertUser(token.mobile); // the patient can now log in with this number
-    if (token.day === todayIST()) {
+    // a time still far away claims nothing: those alerts are due when it comes near
+    if (token.day === todayIST() && !farFromSlot(token.slot_at, Date.now())) {
       // A patient who joins a short line is already "near": do not send an alert straight after the booking message.
       const ahead = aheadOf(await tokensOfDoctorDay(d.id, token.day), token.id);
       if (ahead !== null) {
@@ -218,7 +226,7 @@ export async function issueToken(c: ClinicRow, d: DoctorRow, input: IssueInput):
 export async function bookSlot(
   c: ClinicRow,
   d: DoctorRow,
-  input: { name: string; mobile: string; slotAt: string; source: "online" | "guest" | "nurse"; ipHash: string | null },
+  input: { name: string; mobile: string | null; slotAt: string; source: "online" | "guest" | "nurse" | "walkin"; ipHash: string | null },
 ): Promise<{ ok: true; token: TokenRow } | { ok: false; error: string }> {
   const at = new Date(input.slotAt);
   if (Number.isNaN(at.getTime())) return { ok: false, error: "INVALID_INPUT" };
@@ -229,8 +237,8 @@ export async function bookSlot(
   if (c.valid_from && c.valid_from > day) return { ok: false, error: "NOT_STARTED" };
   if ((await closedDaysOf(c.id, day, day)).length) return { ok: false, error: "CLINIC_CLOSED" };
   const [hours, days, booked] = await Promise.all([hoursOfDoctor(d.id), daysOfDoctor(d.id, day, day), bookedSlots(d.id, day, day)]);
-  // A nurse may still book the slot that is running right now; a patient needs 5 minutes of notice.
-  const lead = input.source === "nurse" ? -(d.consult_minutes - 1) : 5;
+  // The desk may still book the slot that is running right now; a patient needs 5 minutes of notice.
+  const lead = input.source === "nurse" || input.source === "walkin" ? -(d.consult_minutes - 1) : 5;
   const slots = slotsFor(day, d.consult_minutes, [...windowsFor(day, hours, days), ...extraWindows(await doctorExtra(d.clinic_id, d.id), day)], booked.map((b) => b.slot_at), Date.now(), lead);
   if (!isFreeSlot(slots, input.slotAt)) return { ok: false, error: "SLOT_UNAVAILABLE" };
   return issueToken(c, d, { name: input.name, mobile: input.mobile, source: input.source, ipHash: input.ipHash, day, slotAt: new Date(input.slotAt).toISOString() });

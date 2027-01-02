@@ -147,11 +147,25 @@ test("the waiting list does not use up the day's tokens", () => {
   assert.deepEqual([t("waiting", false), t("waiting", true), t("cancelled", false)].map(countsToLimit), [true, false, false]);
 });
 
-test("a picked time gets no 5/3/1 alerts; a time given by the system does", () => {
-  const tok = { id: 1, number: 1, status: "waiting" as const, source: "online" as const, mobile: "9000000001", queue_ts: "2026-01-05T20:30:00+05:30", slot_at: "2026-01-05T20:30:00+05:30", called_at: null, finished_at: null };
-  assert.equal(pickAlerts([{ ...tok, auto_time: false }]).near.length, 0);
-  assert.equal(pickAlerts([{ ...tok, auto_time: true }]).near.length, 1);
-  assert.equal(pickAlerts([tok]).near.length, 1); // database not updated yet: as before
+test("a picked time gets 'before you' alerts only when it is near and the doctor is seeing patients", () => {
+  const tok = { id: 2, number: 2, status: "waiting" as const, source: "online" as const, mobile: "9000000001", queue_ts: "2026-01-05T20:30:00+05:30", slot_at: "2026-01-05T20:30:00+05:30", auto_time: false, called_at: null, finished_at: null };
+  const inside = { ...tok, id: 1, number: 1, status: "serving" as const, mobile: null, slot_at: null, queue_ts: "2026-01-05T10:00:00+05:30" };
+  const at = (hm: string) => Date.parse(`2026-01-05T${hm}:00+05:30`);
+  assert.equal(pickAlerts([inside, tok], at("10:00")).near.length, 0); // still far away
+  assert.equal(pickAlerts([tok], at("20:00")).near.length, 0); // nobody is being seen
+  assert.equal(pickAlerts([inside, tok], at("20:00")).near.length, 1);
+});
+
+test("the average is of this session: a rest starts a new one", () => {
+  const at = (hm: string) => `2026-01-05T${hm}:00+05:30`;
+  const seen = (id: number, from: string, to: string) => ({ id, number: id, status: "done" as const, queue_ts: at(from), called_at: at(from), finished_at: at(to) });
+  const morning = [seen(1, "10:00", "10:20"), seen(2, "10:20", "10:40"), seen(3, "10:40", "11:00")];
+  assert.equal(avgServiceMinutes(morning, 9), 20);
+  const evening = [seen(4, "17:00", "17:05"), seen(5, "17:05", "17:10")];
+  assert.equal(avgServiceMinutes([...morning, ...evening], 9), 9); // only 2 so far this evening
+  assert.equal(avgServiceMinutes([...morning, ...evening, seen(6, "17:10", "17:15")], 9), 5);
+  const inside = { ...seen(7, "17:00", "17:00"), status: "serving" as const, finished_at: null };
+  assert.equal(avgServiceMinutes([...morning, inside], 9), 9); // the first of the evening is inside
 });
 
 test("the waiting list counts from W1 and does not move the line's numbers", () => {

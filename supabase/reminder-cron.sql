@@ -1,4 +1,4 @@
--- Sends the "1 hour before your time" reminders: asks the app every 10 minutes. Run once in the Supabase SQL editor.
+-- Sends the "1½ hours before your time" reminders: asks the app every 10 minutes. Run once in the Supabase SQL editor.
 -- Before running, replace LIVE_ADDRESS (the app's https address, no slash at the end) and CRON_SECRET
 -- (the same value as the CRON_SECRET variable in Vercel). Do not commit the file with the real secret.
 create extension if not exists pg_cron;

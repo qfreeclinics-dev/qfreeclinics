@@ -26,3 +26,8 @@ test("the visit done message names the patient, and the next visit when one is n
   assert.match(smsText("done", v), /^City Clinic: Meena, your visit with Dr\. Arun is done\. Thank you/);
   assert.match(smsText("done", { ...v, next: " Next visit: 15-01-2027." }), /is done\. Next visit: 15-01-2027\. Thank you/);
 });
+
+test("alerts say when to expect the turn", () => {
+  const v = { clinic: "City Clinic", doctor: "Dr. Arun", n: 4, ahead: 5, eta: " Expected about 5:50 PM.", url: "" };
+  assert.match(smsText("near", v), /5 patient\(s\) before you\. Expected about 5:50 PM\. Please come/);
+});

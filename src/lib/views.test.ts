@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildClinicView, buildDoctorView, buildStaffView, buildTokenView, isAccepting } from "./views.ts";
+import { pickAlerts } from "./queue.ts";
 import type { ClinicRow, DoctorRow, TokenRow } from "./types.ts";
 
 const DAY = "2026-01-05";
@@ -129,4 +130,20 @@ test("a booked slot is expected on time, unless the doctor has started and is ru
   const serving = tok(49, "serving", { called_at: "2026-01-08T04:55:00Z", queue_ts: "2026-01-08T04:50:00Z" });
   const early = buildTokenView(clinic, doctor(1), [serving, mine], mine, DAY, null, now);
   assert.ok(early.earlyMin > 0 && early.etaTime! < "11:40");
+});
+
+test("a morning that finished early does not call an evening patient in the lunch break", () => {
+  const at = (hm: string) => new Date(`2027-01-04T${hm}:00+05:30`).toISOString();
+  const done = { id: 1, number: 1, status: "done" as const, queue_ts: at("09:00"), called_at: at("10:00"), finished_at: at("10:10"), slot_at: at("10:00") };
+  const me = { id: 9, number: 20, name: "A", day: "2027-01-04", status: "waiting" as const, queue_ts: at("18:00"), slot_at: at("18:00"), auto_time: true, mobile: "9000000002", source: "online", called_at: null, finished_at: null };
+  const view = (hm: string) => buildTokenView({} as never, { consult_minutes: 10 } as never, [done, me], me as never, "2027-01-04", null, new Date(at(hm)).getTime());
+  assert.deepEqual([view("14:00").etaTime, view("14:00").earlyMin], ["18:00", 0]);
+  assert.equal(pickAlerts([done, me], new Date(at("14:00")).getTime()).near.length, 0);
+  // near their time, but the evening session has not begun: still the booked time
+  assert.deepEqual([view("17:00").etaTime, pickAlerts([done, me], new Date(at("17:00")).getTime()).near.length], ["18:00", 0]);
+  // the doctor is seeing somebody again: now an early turn is told
+  const inside = { ...done, id: 2, number: 2, status: "serving" as const, called_at: at("16:55"), finished_at: null };
+  const now = new Date(at("17:00")).getTime();
+  assert.ok(buildTokenView({} as never, { consult_minutes: 10 } as never, [done, inside, me] as never, me as never, "2027-01-04", null, now).earlyMin > 0);
+  assert.equal(pickAlerts([done, inside, me], now).near.length, 1);
 });
