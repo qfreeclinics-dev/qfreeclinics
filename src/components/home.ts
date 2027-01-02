@@ -13,13 +13,24 @@ export function rememberClinic(slug: string): void {
   void keepBrand(slug);
 }
 
-/** The clinic's name and logo, for the opening screen of the installed app (which shows before anything is loaded). */
+export interface Brand { slug: string; name: string; logo: string }
+
+export function clinicBrand(): Brand | null {
+  try {
+    return JSON.parse(localStorage.getItem("ct_brand") ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+/** The clinic's name and logo, kept on the phone: the opening screen and the top bar show them instead of ours. */
 async function keepBrand(slug: string): Promise<void> {
   const r = await api<{ name: string; appName?: string; logoVersion: number }>(`/api/public/clinic/${slug}`);
   if (!r.ok) return;
   const logo = r.data.logoVersion > 0 ? `/api/public/clinic/${slug}/logo?v=${r.data.logoVersion}` : "";
   try {
-    localStorage.setItem("ct_brand", JSON.stringify({ name: r.data.appName || r.data.name, logo }));
+    localStorage.setItem("ct_brand", JSON.stringify({ slug, name: r.data.appName || r.data.name, logo }));
+    window.dispatchEvent(new Event("ct-brand"));
   } catch {
     /* storage blocked */
   }

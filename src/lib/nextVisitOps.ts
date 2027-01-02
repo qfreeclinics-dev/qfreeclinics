@@ -2,7 +2,7 @@ import { addNotification, closedDaysOf, daysOfDoctor, deleteSub, doctorById, get
 import { nextVisitOn } from "./extrasOps.ts";
 import { reminderOn } from "./nextVisit.ts";
 import { bookedVisits, claimReminder, visitsDueOn } from "./nextVisitDb.ts";
-import { pushConfigured, sendPush } from "./push.ts";
+import { clinicIcon, pushConfigured, sendPush } from "./push.ts";
 import { dayKind } from "./slots.ts";
 import { addDays, dmy, todayIST } from "./time.ts";
 
@@ -37,7 +37,7 @@ export async function sendVisitReminders(nowMs: number = Date.now()): Promise<nu
       await addNotification({ mobile: v.mobile, token_id: null, kind: "next_visit", title: c.name, body, url });
       if (pushConfigured()) {
         for (const s of await subsOfMobile(v.mobile)) {
-          if ((await sendPush(s, { title: c.name, body, url, tag: `visit-${v.id}` })) === "gone") await deleteSub(s.endpoint);
+          if ((await sendPush(s, { title: c.name, body, url, tag: `visit-${v.id}`, icon: clinicIcon(c) })) === "gone") await deleteSub(s.endpoint);
         }
       }
       sent++;

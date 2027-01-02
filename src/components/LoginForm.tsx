@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { api } from "./client";
 import { useApp } from "./AppProvider";
-import { Card, Page } from "./ui";
+import { Card, ClinicMark, Page, useBrand } from "./ui";
 import LoginBox from "./LoginBox";
 import { homeClinic } from "./home";
 
@@ -18,6 +18,7 @@ export default function LoginForm({ owner = false, onDone }: { owner?: boolean; 
   const { t } = useApp();
   const router = useRouter();
   const admin = Boolean(onDone);
+  const brand = useBrand();
 
   // already logged in: the owner goes straight to the clinic
   useEffect(() => {
@@ -37,8 +38,8 @@ export default function LoginForm({ owner = false, onDone }: { owner?: boolean; 
   }
 
   return (
-    <Page title={t(admin ? "adminLogin" : owner ? "ownerLogin" : "login")} back="/">
-      <BrandLogo />
+    <Page title={t(admin ? "adminLogin" : owner ? "ownerLogin" : "login")} back={brand ? `/c/${brand.slug}` : "/"}>
+      {brand ? <div className="login-own"><ClinicMark brand={brand} className="logo own" /><h2>{brand.name}</h2></div> : brand === null && <BrandLogo />}
       <Card>
         <LoginBox onDone={done} admin={admin} clinic={admin ? null : homeClinic()} />
       </Card>

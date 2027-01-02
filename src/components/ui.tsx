@@ -1,12 +1,49 @@
 "use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { clinicBrand, rememberClinic, type Brand } from "./home";
 import { useApp } from "./AppProvider";
 import { NoticeBell } from "./PatientNav";
 import StaffTabs from "./StaffTabs";
 
+/**
+ * Inside a clinic's app the top bar is the clinic's: its logo and name, not ours. The website's front page and the super
+ * admin's screens stay ours. undefined = not read yet, null = no clinic.
+ */
+export function useBrand(): Brand | null | undefined {
+  const path = usePathname();
+  const [brand, setBrand] = useState<Brand | null>();
+  useEffect(() => {
+    const read = () => {
+      if (path === "/" || path.startsWith("/admin")) return setBrand(null);
+      const kept = clinicBrand();
+      const slug = /^\/c\/([^/]+)/.exec(path)?.[1];
+      // another clinic's page than the one kept: wait for its own, never show the wrong name
+      if (slug && kept?.slug !== slug) {
+        rememberClinic(slug);
+        return setBrand(undefined);
+      }
+      setBrand(kept);
+    };
+    read();
+    window.addEventListener("ct-brand", read);
+    return () => window.removeEventListener("ct-brand", read);
+  }, [path]);
+  return brand;
+}
+
+export function ClinicMark({ brand, className }: { brand: Brand; className: string }) {
+  return brand.logo
+    ? <img className={className} src={brand.logo} alt="" />
+    : <span className={className + " mono"} aria-hidden="true">{brand.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>;
+}
+
 export function Bar({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   const { t } = useApp();
+  const brand = useBrand();
+  // a page that would only say our app's name says the clinic's
+  const heading = title !== t("appName") ? title : brand === undefined ? "" : brand?.name ?? title;
   return (
     <header className="bar">
       {back ? (
@@ -14,9 +51,9 @@ export function Bar({ title, back, right }: { title: string; back?: string; righ
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
         </Link>
       ) : (
-        <img className="logo" src="/brand/icon.svg" alt="" />
+        brand ? <ClinicMark brand={brand} className="logo own" /> : brand === null ? <img className="logo" src="/brand/icon.svg" alt="" /> : <span className="logo" />
       )}
-      <h1>{title}</h1>
+      <h1>{heading}</h1>
       {right}
     </header>
   );

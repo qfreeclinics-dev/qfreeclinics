@@ -12,7 +12,7 @@ import { bookingWindow, STAFF_BOOK_DAYS } from "./leave.ts";
 import { aheadOf, avgServiceMinutes, LEVELS, countsToLimit, pickAlerts, servingToken, waitingOrder, type Level } from "./queue.ts";
 import { breakConcerns, reminderDue } from "./reminder.ts";
 import { buildTokenView } from "./views.ts";
-import { pushConfigured, sendPush } from "./push.ts";
+import { clinicIcon, pushConfigured, sendPush } from "./push.ts";
 import { dayKind, isFreeSlot, istParts, slotsFor, windowsFor } from "./slots.ts";
 import { extraCount, extraWindows } from "./extra.ts";
 import { doctorExtra, doctorOnlineStopped, doctorPaused, nextVisitOn } from "./extrasOps.ts";
@@ -63,7 +63,7 @@ export async function notify(c: ClinicRow, d: DoctorRow, t: TokenRow, kind: Aler
   if (pushConfigured()) {
     for (const s of await subsOfMobile(t.mobile)) {
       // "5 before you" and "your turn" shake the phone longer, so it is not missed in a pocket (Android only)
-      const r = await sendPush(s, { title: c.name, body, url: `/t/${t.code}`, tag: `t${t.id}`, buzz: kind === "near" || kind === "called" });
+      const r = await sendPush(s, { title: c.name, body, url: `/t/${t.code}`, tag: `t${t.id}`, icon: clinicIcon(c), buzz: kind === "near" || kind === "called" });
       if (r === "ok") pushed = true;
       if (r === "gone") await deleteSub(s.endpoint);
     }

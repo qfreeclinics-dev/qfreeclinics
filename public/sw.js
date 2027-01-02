@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
       tag: d.tag || "clinic-token",
       renotify: true,
       ...(d.buzz ? { vibrate: [500, 200, 500, 200, 500] } : {}),
-      icon: "/brand/icon-192.png",
+      icon: d.icon || "/brand/icon-192.png",
       data: { url: d.url || "/" },
     }),
   );

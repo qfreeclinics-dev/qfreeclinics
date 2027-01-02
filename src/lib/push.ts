@@ -16,6 +16,7 @@ export interface PushPayload {
   body: string;
   url: string;
   tag?: string;
+  icon?: string; // the clinic's logo, in place of ours
   buzz?: boolean; // vibrate longer (see public/sw.js)
 }
 
@@ -35,3 +36,6 @@ export async function sendPush(sub: PushSub, payload: PushPayload): Promise<"ok"
     return "error";
   }
 }
+
+/** The clinic's logo as the notification's picture; ours when it has none. */
+export const clinicIcon = (c: { slug: string; logo_version: number }) => (c.logo_version > 0 ? `/api/public/clinic/${c.slug}/icon?v=${c.logo_version}&s=192` : undefined);

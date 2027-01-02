@@ -27,6 +27,15 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+// The browser says "this can be installed" only once, and on the clinic's page that can be before the clinic has loaded and
+// the button exists. So it is caught as soon as this file loads, and the button picks it up.
+let held: InstallEvent | null = null;
+if (typeof window !== "undefined")
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    held = e as InstallEvent;
+  });
+
 /**
  * "Install this clinic as an app" (PWA). The page gets its own manifest (clinic name + logo), so the home-screen icon is the clinic's.
  * Android/desktop Chrome gives an install event; iPhone has no such button, so we explain Share > Add to Home Screen.
@@ -41,7 +50,13 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
 
   useEffect(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]') ?? document.head.appendChild(Object.assign(document.createElement("link"), { rel: "manifest" }));
-    link.href = `/api/public/clinic/${slug}/manifest?v=${logoVersion}`;
+    const manifest = `/api/public/clinic/${slug}/manifest?v=${logoVersion}`;
+    // what was caught belongs to the manifest of that moment: a changed one brings a new signal
+    if (link.getAttribute("href") === manifest) setEv(held);
+    else {
+      held = null;
+      link.href = manifest;
+    }
     // iPhone ignores the manifest icon: it needs these tags to name the home-screen icon and to use the clinic logo.
     const setHead = (sel: string, make: () => HTMLElement, attr: string, value: string) => {
       const el = document.head.querySelector<HTMLElement>(sel) ?? document.head.appendChild(make());
@@ -89,7 +104,8 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
 
   async function installNow() {
     if (!ev) return;
-    await ev.prompt();
+    held = null; // it can be used only once
+          await ev.prompt();
     const c = await ev.userChoice;
     if (c.outcome === "accepted") setInstalled(true);
     else later();
@@ -109,6 +125,7 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
         onClick={async () => {
           // the browser's own install box where it offers one (needs https); otherwise say how to do it by hand
           if (!ev) return setSteps((x) => !x);
+          held = null; // it can be used only once
           await ev.prompt();
           const c = await ev.userChoice;
           if (c.outcome === "accepted") setInstalled(true);
@@ -150,6 +167,7 @@ export default function InstallApp({ slug, logoVersion, name, compact }: { slug:
         onClick={async () => {
           // the browser's own install box where it offers one (needs https); otherwise say how to do it by hand
           if (!ev) return setSteps((x) => !x);
+          held = null; // it can be used only once
           await ev.prompt();
           const c = await ev.userChoice;
           if (c.outcome === "accepted") setInstalled(true);
