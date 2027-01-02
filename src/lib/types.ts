@@ -216,6 +216,8 @@ export interface TokenView {
   /** patients waiting behind this one (the turn can be moved behind at most this many) */
   behind: number;
   postponesLeft: number;
+  /** The day the desk asked this patient to come again; reason only for the patient's own login. */
+  nextVisit?: { dueOn: string; doctor: string; reason: string | null } | null;
   /** The doctor's short break today (running or planned), already counted in estWait. */
   shortBreak: { from: string; until: string; minutes: number; active: boolean; reason: string | null } | null;
 }

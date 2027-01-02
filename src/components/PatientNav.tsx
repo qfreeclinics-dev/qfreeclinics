@@ -45,7 +45,7 @@ export function PatientTabs({ slug, on }: { slug: string | null; on: "home" | "m
       </Link>
       <Link href="/my" className={on === "my" ? "on" : ""} aria-current={on === "my" ? "page" : undefined}>
         {I(<><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /></>)}
-        <span>{t("myAppointments")}</span>
+        <span>{t("navMy")}</span>
         {dot && <em className={"navdot " + dot} role="img" aria-label={t(dot === "live" ? "dotToday" : "dotLater")} />}
       </Link>
       {(visits?.ready || on === "visits") && (

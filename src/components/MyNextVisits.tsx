@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, dayLabel, usePoll } from "./client";
 import { useApp } from "./AppProvider";
 import { ask } from "./ask";
-import { homeClinic } from "./home";
+import { homeClinic, rememberClinic } from "./home";
 import { NoticeBell, PatientTabs } from "./PatientNav";
 import { Card, Msg, Page, Skeleton, useErr } from "./ui";
 import VisitSheet, { type VisitValues } from "./VisitSheet";
@@ -33,6 +33,7 @@ export default function MyNextVisits() {
       if (!me.ok || !me.data.mobile) return router.replace(s ? `/c/${s}/login` : "/login");
       if (!s) return router.replace("/my");
       setSlug(s);
+      rememberClinic(s); // opened from a notification: the top bar shows this clinic
       setMyName(me.data.name ?? "");
     })();
   }, [router]);
@@ -64,6 +65,7 @@ export default function MyNextVisits() {
   if (!clinic || !data) return <Page title={t("nvList")} bottom={bottom}><Skeleton kind="lines" rows={3} /></Page>;
   return (
     <Page title={t("nvList")} right={<NoticeBell />} bottom={bottom}>
+      {data.ready && <p className="hint">{t("nvAbout")}</p>}
       {!data.ready && <Card><p>{t("e_FEATURE_OFF")}</p></Card>}
       {data.ready && <button type="button" className="btn full" onClick={() => setAdding(true)}>＋ {t("nvAdd")}</button>}
       {data.ready && !data.visits.length && (

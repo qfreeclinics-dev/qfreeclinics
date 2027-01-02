@@ -22,6 +22,14 @@ export const visitsOfMobile = (mobile: string, from: string, clinicId?: number) 
 export const visitsOfClinic = (clinicId: number, from: string) => rows(`clinic_id=eq.${clinicId}&due_on=gte.${from}`);
 export const visitsDueOn = (days: string[]) => rows(`due_on=in.(${days.join(",")})&mobile=not.is.null`);
 
+/** The next visit the desk noted at (or after) this token's visit, for the same person. */
+export async function visitNotedFor(t: { clinic_id: number; mobile: string | null; name: string; created_at: string }, today: string): Promise<NextVisit | null> {
+  if (!t.mobile) return null;
+  const list = await rows(`clinic_id=eq.${t.clinic_id}&mobile=eq.${q(t.mobile)}&created_by=eq.staff&created_at=gte.${q(t.created_at)}&due_on=gt.${today}`);
+  const same = (a: string) => a.trim().toLowerCase() === t.name.trim().toLowerCase();
+  return (list ?? []).filter((v) => same(v.name)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+}
+
 /** A person may have several visits coming. Only the same one noted again (doctor and date) replaces the old entry. */
 export async function addVisit(v: Omit<NextVisit, "id" | "created_at">): Promise<void> {
   if (v.mobile) await cancelVisits(`clinic_id=eq.${v.clinic_id}&doctor_id=eq.${v.doctor_id}&due_on=eq.${v.due_on}&mobile=eq.${q(v.mobile)}&name=ilike.${q(v.name.replace(/[*%_\\]/g, " "))}`);

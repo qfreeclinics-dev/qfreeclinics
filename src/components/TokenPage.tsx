@@ -131,6 +131,14 @@ export default function TokenPage({ code }: { code: string }) {
       <Msg text={okMsg} ok />
       {s === "serving" && <Card tone="ok"><p className="center"><b>{t("goInside")}</b></p></Card>}
       {s === "done" && <Card tone="ok"><p className="center"><b>{t("getWell")}</b></p></Card>}
+      {data.nextVisit && (
+        <Card tone="info">
+          <p><b>📅 {t("nvTitle")}: {dayLabel(data.nextVisit.dueOn)}</b></p>
+          <p>{[data.nextVisit.reason, data.nextVisit.doctor].filter(Boolean).join(" · ")}</p>
+          <p className="hint">{t("nvAboutToken")} {!data.canManage && t("nvLoginHint")}</p>
+          {data.canManage && <Link className="btn full ghost" href={`/next-visits?c=${data.clinic.slug}`}>{t("nvList")}</Link>}
+        </Card>
+      )}
       {s === "skipped" && <Notice icon="⏭" title={t("skippedHint")} />}
       {s === "cancelled" && data.cancelReason !== null && <DayNote icon="🏥" title={t("byClinic")} text={data.cancelReason} />}
 

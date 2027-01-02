@@ -40,6 +40,7 @@ export default function NextVisitList({ id }: { id: string }) {
   return (
     <Page title={t("nvList")} tabs={id} back={`/clinic/${id}`}>
       {!data.ready && <Card tone="warn"><p>{t("e_NOT_READY")}</p></Card>}
+      <p className="hint">{t("nvAboutStaff")}</p>
       <div className="segs" role="tablist">
         {(["week", "later", "missed"] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t("nvTab_" + k)} <i>({data.visits.filter((v) => v.tab === k).length})</i></button>
